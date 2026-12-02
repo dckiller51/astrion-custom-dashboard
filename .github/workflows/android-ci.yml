@@ -27,7 +27,8 @@ jobs:
       - name: Set up JDK
         uses: actions/setup-java@v5
         with:
-          distribution: jetbrains
+          # temurin: jetbrains asks the GitHub API for its releases and hit its rate limit (1.6.4).
+          distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle
