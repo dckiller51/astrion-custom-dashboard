@@ -287,6 +287,8 @@
     <string name="media_state_buffering">Bufferen</string>
     <string name="media_state_on">Aan</string>
     <string name="media_state_off">Uit</string>
+    <string name="media_state_unavailable">Niet beschikbaar</string>
+    <string name="media_state_standby">Stand-by</string>
     <string name="volume_muted">Gedempt</string>
 
     <!-- Dock screen & find-my-remote overlay -->
@@ -360,4 +362,7 @@
     <string name="psn_gold">Goud</string>
     <string name="psn_silver">Zilver</string>
     <string name="psn_bronze">Brons</string>
+    <string name="plex_play_refused">Home Assistant heeft het niet afgespeeld: %1$s</string>
+    <string name="plex_player_missing">%1$s staat niet tussen je Plex-spelers: open Plex erop, met bediening op afstand toegestaan</string>
+    <string name="plex_player_refused">%1$s heeft het niet afgespeeld (%2$s)</string>
 </resources>

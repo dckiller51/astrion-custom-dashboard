@@ -41,5 +41,23 @@ internal object TvGuideText {
         )
     }
 
+    /**
+     * The card's `text_size` (1.6.4) as a text scale: "small", "normal", "large", "xlarge", or a
+     * number (0.7 to 1.6); anything else is normal.
+     */
+    fun textScale(value: Any?): Float = when (value) {
+        is Number -> value.toFloat().coerceIn(MIN_SCALE, MAX_SCALE)
+        "small" -> SMALL
+        "large" -> LARGE
+        "xlarge" -> XLARGE
+        else -> 1f
+    }
+
+    private const val MIN_SCALE = 0.7f
+    private const val MAX_SCALE = 1.6f
+    private const val SMALL = 0.85f
+    private const val LARGE = 1.2f
+    private const val XLARGE = 1.4f
+
     const val PREFIX = "sensor.epg_"
 }

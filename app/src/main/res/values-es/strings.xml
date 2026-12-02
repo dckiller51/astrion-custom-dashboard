@@ -286,6 +286,8 @@
     <string name="media_state_buffering">Cargando</string>
     <string name="media_state_on">Encendido</string>
     <string name="media_state_off">Apagado</string>
+    <string name="media_state_unavailable">No disponible</string>
+    <string name="media_state_standby">En espera</string>
     <string name="volume_muted">Silenciado</string>
 
     <!-- Dock screen & find-my-remote overlay -->
@@ -359,4 +361,7 @@
     <string name="psn_gold">Oro</string>
     <string name="psn_silver">Plata</string>
     <string name="psn_bronze">Bronce</string>
+    <string name="plex_play_refused">Home Assistant no lo ha reproducido: %1$s</string>
+    <string name="plex_player_missing">%1$s no está entre tus reproductores Plex: abre Plex en él, con el control remoto permitido</string>
+    <string name="plex_player_refused">%1$s no lo ha reproducido (%2$s)</string>
 </resources>

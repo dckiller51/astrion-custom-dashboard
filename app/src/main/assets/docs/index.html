@@ -290,6 +290,13 @@
             <div class="hint page-tree-hint" data-i18n="web_tree_swipe_pages_hint">Unticked, pages change only with buttons and tiles, hotkeys and the page dots: no more landing on another page by accident.</div>
             <label class="inline-check page-tree-swipe"><input type="checkbox" id="showPageIndicatorToggle" checked onchange="onShowPageIndicatorChange(this.checked)"> <span data-i18n="web_tree_show_page_indicator">Show the page bar (dots and page name)</span></label>
             <div class="hint page-tree-hint" data-i18n="web_tree_show_page_indicator_hint">Unticked, the bar under the pages is gone and the pages get its height: pages then change only with buttons and tiles, hotkeys and linked pages.</div>
+            <label class="inline-check page-tree-swipe"><input type="checkbox" id="pageArrowsToggle" onchange="onPageArrowsChange(this.checked)"> <span data-i18n="web_tree_page_arrows">‹ › buttons on the page bar</span></label>
+            <label class="page-tree-swipe"><span data-i18n="web_tree_page_bar_position">Page bar</span>
+              <select id="pageBarPositionSelect" onchange="onPageBarPositionChange(this.value)" style="width:auto;margin-left:6px">
+                <option value="bottom" data-i18n="web_tree_page_bar_bottom">at the bottom</option>
+                <option value="top" data-i18n="web_tree_page_bar_top">at the top</option>
+              </select></label>
+            <div class="hint page-tree-hint" data-i18n="web_tree_page_arrows_hint">Previous and next page with a tap, as a swipe would go (hidden pages skipped). Tiles and hotkeys can also go to the next or previous page.</div>
             <div class="hint page-tree-hint" data-i18n="web_tree_hint">Click a page to show it. Drag it to reorder, or onto another page to make it a sub-page.</div>
         </div>
         </div>

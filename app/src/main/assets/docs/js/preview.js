@@ -231,11 +231,43 @@ function onShowPageIndicatorChange(on) {
   updateJsonOutput();
 }
 
+/** The "‹ › buttons" box (1.6.4): dashboard.json's pageArrows, false when absent. */
+function onPageArrowsChange(on) {
+  if (on) dashboardData.pageArrows = true; else delete dashboardData.pageArrows;
+  updateJsonOutput();
+  renderPreviewPageBar();
+}
+
+/** The page bar's place (1.6.4): dashboard.json's pageBarPosition, the bottom when absent. */
+function onPageBarPositionChange(where) {
+  if (where === 'top') dashboardData.pageBarPosition = 'top'; else delete dashboardData.pageBarPosition;
+  updateJsonOutput();
+  renderPreviewPageBar();
+}
+
+/** A page a swipe never lands on, as the remote decides (fully hidden, or never shown). */
+function previewPageSkipped(p) {
+  return !!(p && p.hiddenUnlessActivity && (p.hiddenUnlessActivity === '__never__' || p.hideMode === 'full'));
+}
+
+/** The page ‹ (forward false) or › goes to from the shown one, or -1 at the end. */
+function previewPageStep(forward) {
+  const pages = dashboardData.pages || [];
+  for (let i = currentActivePage + (forward ? 1 : -1); i >= 0 && i < pages.length; i += forward ? 1 : -1) {
+    if (!previewPageSkipped(pages[i])) return i;
+  }
+  return -1;
+}
+
 function renderTabs() {
   const swipe = document.getElementById('swipePagesToggle');
   if (swipe) swipe.checked = dashboardData.swipePages !== false;
   const bar = document.getElementById('showPageIndicatorToggle');
   if (bar) bar.checked = dashboardData.showPageIndicator !== false;
+  const arrows = document.getElementById('pageArrowsToggle');
+  if (arrows) arrows.checked = dashboardData.pageArrows === true;
+  const where = document.getElementById('pageBarPositionSelect');
+  if (where) where.value = dashboardData.pageBarPosition === 'top' ? 'top' : 'bottom';
   const tree = document.getElementById('pageTree');
   if (!tree) return;
   tree.innerHTML = '';
@@ -472,6 +504,11 @@ function renderPreviewPageBar() {
     return;
   }
   bar.style.display = '';
+  // 1.6.4: above the pages with pageBarPosition "top", as on the remote.
+  const content = document.getElementById('content');
+  if (content) {
+    if (dashboardData.pageBarPosition === 'top') content.before(bar); else content.after(bar);
+  }
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const siblings = pages.map((p, i) => ({ p, i }))
     .filter(({ p, i }) => (p.parent || '') === (page.parent || '') && (i === currentActivePage || !p.hiddenUnlessActivity));
@@ -483,8 +520,13 @@ function renderPreviewPageBar() {
   const dots = (start > 0 ? '<span class="pb-more">…</span>' : '')
     + shown.map(s => `<span class="pb-dot${s.i === currentActivePage ? ' on' : ''}" title="${esc(s.p.name)}" onclick="event.stopPropagation(); onPageChange(${s.i})"></span>`).join('')
     + (start + MAX < siblings.length ? '<span class="pb-more">…</span>' : '');
+  // 1.6.4, pageArrows: ‹ › beside the dots, dimmed with nowhere to go.
+  const arrow = (symbol, target) => `<span class="pb-arrow${target < 0 ? ' off' : ''}"${target < 0 ? '' : ` onclick="event.stopPropagation(); onPageChange(${target})"`}>${symbol}</span>`;
+  const withArrows = dashboardData.pageArrows === true
+    ? arrow('‹', previewPageStep(false)) + dots + arrow('›', previewPageStep(true))
+    : dots;
   bar.innerHTML = `<span class="pb-back">${page.parent ? `<b>‹</b>${esc(page.parent)}` : ''}</span>`
-    + `<span class="pb-dots">${dots}</span><span class="pb-name">${esc(page.name)}</span>`;
+    + `<span class="pb-dots">${withArrows}</span><span class="pb-name">${esc(page.name)}</span>`;
 }
 
 function renderPreview() {

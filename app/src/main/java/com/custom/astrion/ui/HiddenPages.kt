@@ -27,6 +27,23 @@ import com.custom.astrion.config.PageConfig
  */
 internal const val PAGE_NEVER_SHOWN = "__never__"
 
+/** A tile's or a key's "page" for the next page (1.6.4), as a swipe left would go. */
+internal const val PAGE_NEXT = "__next__"
+
+/** A tile's or a key's "page" for the previous page (1.6.4). */
+internal const val PAGE_PREV = "__prev__"
+
+/** true for [PAGE_NEXT], false for [PAGE_PREV], null for a page's name. */
+internal fun pageStepOf(name: String): Boolean? = when (name.lowercase()) {
+    PAGE_NEXT -> true
+    PAGE_PREV -> false
+    else -> null
+}
+
+/** The page one step [forward] from [current] among [pages], hidden pages skipped; null at the end. */
+internal fun pageStepTarget(pages: List<PageConfig>, current: Int, forward: Boolean, activeActivityIds: Set<String>): Int? =
+    PageReach.step(pages.map { isFullyHidden(it, activeActivityIds) }, current, forward)
+
 /** A page set to `"hideMode": "full"` whose Activity isn't running right now, or a page never shown. */
 internal fun isFullyHidden(page: PageConfig?, activeActivityIds: Set<String>): Boolean {
     val activity = page?.hiddenUnlessActivity ?: return false

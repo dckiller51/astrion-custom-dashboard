@@ -1,6 +1,5 @@
 package com.custom.astrion.cards.impl
 
-import android.os.Environment
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.custom.astrion.AstrionStorage
 import com.custom.astrion.ScreenCapture
 import com.custom.astrion.cards.CardConfig
 import com.custom.astrion.cards.CardContext
@@ -85,7 +85,7 @@ class PictureElementsCard : CardRenderer {
     override fun Render(config: CardConfig, ctx: CardContext) {
         val imagePath =
             config.string("image")
-                ?: "${Environment.getExternalStorageDirectory().path}/astrion/floorplan.png"
+                ?: AstrionStorage.file("floorplan.png").path
         val elements = (config.options["elements"] as? List<Map<String, Any?>>) ?: emptyList()
         var showVacuumDialog by remember { mutableStateOf(false) }
 

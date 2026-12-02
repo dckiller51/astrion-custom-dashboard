@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -119,10 +120,7 @@ data class DashboardConnection(
 
 /** The two hub-style registries [Dashboard] talks to directly, bypassing
  * Home Assistant. */
-data class DashboardRegistries(
-    val harmonyRegistry: HarmonyHubRegistry,
-    val extenderRegistry: ExtenderRegistry
-)
+data class DashboardRegistries(val harmonyRegistry: HarmonyHubRegistry, val extenderRegistry: ExtenderRegistry)
 
 data class DashboardNavigation(
     /** Page index requested by a hardware button; consumed via onNavHandled. */
@@ -511,7 +509,10 @@ private fun rememberDashboardRuntimeState(config: AppConfig, harmonyRegistry: Ha
     LaunchedEffect(pagerState) { Log.i("Dashboard", "pager made, on page #${pagerState.currentPage}") }
 
     val navigateToPage: (String) -> Unit = { pageName ->
-        val idx = config.pages.indexOfFirst { it.name.equals(pageName, ignoreCase = true) }
+        // 1.6.4: "__next__" / "__prev__", the page beside this one (as a swipe), else a page's name.
+        val idx =
+            pageStepOf(pageName)?.let { pageStepTarget(config.pages, pagerState.currentPage, it, activeActivityIds) ?: -1 }
+                ?: config.pages.indexOfFirst { it.name.equals(pageName, ignoreCase = true) }
         if (idx >= 0) {
             // A tile, a card or an Activity's page (ActivityDispatcher): in the log, before the change.
             Log.i("Dashboard", "navigate to \"$pageName\" (a tile, a card or an Activity starting)")
@@ -1064,64 +1065,76 @@ private fun DashboardContent(inputs: DashboardContentInputs) {
             )
             if (configNotice != null) ConfigNoticeBanner(configNotice)
 
-            HorizontalPager(
-                state = pagerState,
-                // 1.4.9: swiping between pages can be turned off (a light touch landed on another page).
-                userScrollEnabled = config.swipePages,
-                modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(rememberPageReachLimit(config.pages, pagerState, activeActivityIds))
-            ) { pageIndex ->
-                PageContent(config.pages[inputs.hiddenPageContent.contentIndex(pageIndex)], ctx)
-            }
-
             val backTargetName = resolveBackTargetName(config.pages, shownPage, linkedJump)
 
-            // `showPageIndicator: false`: no bar at all, so the pager above (weight 1f) takes its height.
-            if (config.showPageIndicator) {
-                PageIndicator(
-                    pages = config.pages,
-                    current = shownPage,
-                    activeActivityIds = activeActivityIds,
-                    backTargetName = backTargetName,
-                    // Same instant scrollToPage as navigateToPage/hardware nav —
-                    // a dot tap is a direct jump too, not a swipe gesture, so it
-                    // shouldn't visibly scroll through pages in between.
-                    onDotClick = { index -> scope.launch { pagerState.scrollToPage(index) } },
-                    onNavigateToParent = { jumpToPageByName(config.pages, backTargetName, scope, pagerState) },
-                    // Swipe UP now jumps to this page's own `linkedPage` (a
-                    // per-card "more options" page, e.g. Apple TV's extra
-                    // controls) instead of opening the Activities overlay —
-                    // that moved to the top bar's swipe-down above. A page
-                    // with no `linkedPage` set simply does nothing on swipe-up,
-                    // same as a page with no `parent`/remembered source does
-                    // nothing on BACK.
-                    onSwipeUpToLinkedPage = {
-                        val current = config.pages.getOrNull(shownPage)
-                        if (current != null) {
-                            val linkedName = current.linkedPage
-                            val linkedPageConfig =
-                                linkedName?.let { n -> config.pages.firstOrNull { it.name.equals(n, ignoreCase = true) } }
-                            if (current.linkedPageMode == "popup" && linkedPageConfig != null) {
-                                onLinkedPopupPageChange(
-                                    LinkedPagePopupState(
-                                        targetPage = linkedPageConfig,
-                                        widthFraction = current.popupWidthFraction,
-                                        heightFraction = current.popupHeightFraction,
-                                        position = current.popupPosition,
-                                        hideTitle = current.popupHideTitle
-                                    ),
-                                    null
-                                )
-                            } else {
-                                if (linkedName != null) onLinkedJumpChange(linkedName to current.name)
-                                jumpToPageByName(config.pages, linkedName, scope, pagerState)
+            // 1.6.4: `pageBarPosition: "top"` puts the bar above the pages (dots, name, ‹ ›), else under them.
+            val pageBar: @Composable () -> Unit = {
+                // `showPageIndicator: false`: no bar at all, so the pager above (weight 1f) takes its height.
+                if (config.showPageIndicator) {
+                    PageIndicator(
+                        pages = config.pages,
+                        current = shownPage,
+                        activeActivityIds = activeActivityIds,
+                        backTargetName = backTargetName,
+                        // Same instant scrollToPage as navigateToPage/hardware nav —
+                        // a dot tap is a direct jump too, not a swipe gesture, so it
+                        // shouldn't visibly scroll through pages in between.
+                        onDotClick = { index -> scope.launch { pagerState.scrollToPage(index) } },
+                        // 1.6.4, `pageArrows`: ‹ › beside the dots, to the page a swipe would land on.
+                        steps =
+                        if (config.pageArrows) {
+                            pageStepTarget(config.pages, shownPage, false, activeActivityIds) to
+                                pageStepTarget(config.pages, shownPage, true, activeActivityIds)
+                        } else {
+                            null
+                        },
+                        onNavigateToParent = { jumpToPageByName(config.pages, backTargetName, scope, pagerState) },
+                        // Swipe UP now jumps to this page's own `linkedPage` (a
+                        // per-card "more options" page, e.g. Apple TV's extra
+                        // controls) instead of opening the Activities overlay —
+                        // that moved to the top bar's swipe-down above. A page
+                        // with no `linkedPage` set simply does nothing on swipe-up,
+                        // same as a page with no `parent`/remembered source does
+                        // nothing on BACK.
+                        onSwipeUpToLinkedPage = {
+                            val current = config.pages.getOrNull(shownPage)
+                            if (current != null) {
+                                val linkedName = current.linkedPage
+                                val linkedPageConfig =
+                                    linkedName?.let { n -> config.pages.firstOrNull { it.name.equals(n, ignoreCase = true) } }
+                                if (current.linkedPageMode == "popup" && linkedPageConfig != null) {
+                                    onLinkedPopupPageChange(
+                                        LinkedPagePopupState(
+                                            targetPage = linkedPageConfig,
+                                            widthFraction = current.popupWidthFraction,
+                                            heightFraction = current.popupHeightFraction,
+                                            position = current.popupPosition,
+                                            hideTitle = current.popupHideTitle
+                                        ),
+                                        null
+                                    )
+                                } else {
+                                    if (linkedName != null) onLinkedJumpChange(linkedName to current.name)
+                                    jumpToPageByName(config.pages, linkedName, scope, pagerState)
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
+            }
+            PagesAndBar(config.pageBarTop, pageBar) {
+                HorizontalPager(
+                    state = pagerState,
+                    // 1.4.9: swiping between pages can be turned off (a light touch landed on another page).
+                    userScrollEnabled = config.swipePages,
+                    modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(rememberPageReachLimit(config.pages, pagerState, activeActivityIds))
+                ) { pageIndex ->
+                    PageContent(config.pages[inputs.hiddenPageContent.contentIndex(pageIndex)], ctx)
+                }
             }
         }
 
@@ -1684,6 +1697,8 @@ private const val MAX_VISIBLE_DOTS = 5
 private fun isDotVisible(index: Int, page: PageConfig, current: Int, activeActivityIds: Set<String>): Boolean =
     index == current || page.hiddenUnlessActivity == null || page.hiddenUnlessActivity in activeActivityIds
 
+// One more than detekt's 8 with `steps` (1.6.4): each is a distinct piece of the bar.
+@Suppress("LongParameterList")
 @Composable
 private fun PageIndicator(
     pages: List<PageConfig>,
@@ -1702,7 +1717,9 @@ private fun PageIndicator(
      * caller resolves this (config `parent`, falling back to wherever the
      * most recent swipe-up came from; see its own computation for why),
      * NOT necessarily `pages[current].parent` verbatim. */
-    backTargetName: String?
+    backTargetName: String?,
+    /** `pageArrows` (1.6.4): the pages ‹ and › go to (null at an end), or null for no arrows. */
+    steps: Pair<Int?, Int?>? = null
 ) {
     val density = LocalDensity.current
     val triggerPx = with(density) { 40.dp.toPx() }
@@ -1800,28 +1817,8 @@ private fun PageIndicator(
             Spacer(Modifier.width(44.dp))
         }
 
-        // Center zone: the windowed sibling dots.
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (windowStart > 0) EdgeEllipsis()
-            for (i in windowStart..windowEnd) {
-                val sibling = siblings[i]
-                val active = i == currentSiblingPos
-                Box(
-                    modifier =
-                    Modifier
-                        .padding(horizontal = 5.dp)
-                        .size(if (active) 10.dp else 8.dp)
-                        .clip(CircleShape)
-                        .background(if (active) LocalTheme.current.accent else LocalTheme.current.controlBackground)
-                        .tapClickable(focusShape = CircleShape) { onDotClick(sibling.index) }
-                )
-            }
-            if (windowEnd < siblings.lastIndex) EdgeEllipsis()
-        }
+        // Center zone: the windowed sibling dots (and the ‹ › of `pageArrows`).
+        PageDots(siblings.map { it.index }, windowStart..windowEnd, currentSiblingPos, steps, onDotClick, Modifier.weight(1f))
 
         // Right zone: current page name — unchanged from before hierarchy
         // existed, deliberately not repeating the parent name (the left
@@ -1836,6 +1833,68 @@ private fun PageIndicator(
         )
     }
 }
+
+/** The dots in [window] of [siblings] (page indices), [currentPos] the shown one, between ‹ › when [steps]. */
+@Composable
+private fun PageDots(
+    siblings: List<Int>,
+    window: IntRange,
+    currentPos: Int,
+    steps: Pair<Int?, Int?>?,
+    onDotClick: (Int) -> Unit,
+    modifier: Modifier
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        steps?.let { PageArrow("‹", it.first, onDotClick) }
+        if (window.first > 0) EdgeEllipsis()
+        for (i in window) {
+            val active = i == currentPos
+            Box(
+                modifier =
+                Modifier
+                    .padding(horizontal = 5.dp)
+                    .size(if (active) 10.dp else 8.dp)
+                    .clip(CircleShape)
+                    .background(if (active) LocalTheme.current.accent else LocalTheme.current.controlBackground)
+                    .tapClickable(focusShape = CircleShape) { onDotClick(siblings[i]) }
+            )
+        }
+        if (window.last < siblings.lastIndex) EdgeEllipsis()
+        steps?.let { PageArrow("›", it.second, onDotClick) }
+    }
+}
+
+/** [pages], with the page [bar] above them when [top], else under them (1.6.4, `pageBarPosition`). */
+@Composable
+private fun ColumnScope.PagesAndBar(top: Boolean, bar: @Composable () -> Unit, pages: @Composable ColumnScope.() -> Unit) {
+    if (top) bar()
+    pages()
+    if (!top) bar()
+}
+
+/** A ‹ or › of the page bar (1.6.4, `pageArrows`): a 44 dp tap area; dimmed with nowhere to go. */
+@Composable
+private fun PageArrow(symbol: String, target: Int?, onClick: (Int) -> Unit) {
+    val theme = LocalTheme.current
+    Box(
+        modifier =
+        Modifier
+            .padding(horizontal = 6.dp)
+            .size(44.dp)
+            .clip(CircleShape)
+            .tapClickable(enabled = target != null, focusShape = CircleShape) { target?.let(onClick) },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            symbol,
+            color = if (target != null) theme.accent else theme.mutedText.copy(alpha = DIMMED_ARROW),
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+private const val DIMMED_ARROW = 0.35f
 
 /** A small "there are more siblings this way" marker at a clipped edge of
  * the dot window — text rather than a dot so it can never be mistaken for

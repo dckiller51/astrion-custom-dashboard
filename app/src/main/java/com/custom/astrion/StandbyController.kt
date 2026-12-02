@@ -5,7 +5,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -176,7 +175,7 @@ class StandbyController(
     private fun writeScreenState(on: Boolean) {
         fileWriter.execute {
             runCatching {
-                val dir = File(Environment.getExternalStorageDirectory(), "astrion").apply { mkdirs() }
+                val dir = AstrionStorage.root.apply { mkdirs() }
                 File(dir, SCREEN_FILE).writeText(if (on) "on\n" else "off\n")
             }.onFailure { Log.w(TAG, "screen state file not written", it) }
         }

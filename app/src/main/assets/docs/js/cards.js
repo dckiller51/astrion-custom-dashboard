@@ -664,8 +664,17 @@ function updateCardFormInputs() {
         <option value="plex">${I18N.t('web_card_plex_play_with_plex')}</option>
         <option value="rivulet">${I18N.t('web_card_plex_play_with_rivulet')}</option>
         <option value="mrmc">${I18N.t('web_card_plex_play_with_mrmc')}</option>
+        <option value="player">${I18N.t('web_card_plex_play_with_player')}</option>
       </select>
       <div class="hint" id="optPlexRivuletHint" style="display:none">${I18N.t('web_card_plex_rivulet_hint')}</div>
+      <div id="optPlexPlayerBox" style="display:none">
+        <label>${I18N.t('web_card_plex_player')}</label>
+        <div class="btn-row"><input type="text" id="optPlexPlayer" list="optPlexPlayers" placeholder="Plex for Android (TV)" style="flex:1;min-width:0;margin:0">
+          <button type="button" class="secondary" onclick="findPlexPlayers('optPlexPlayer', 'optPlexPlayers', document.getElementById('optPlexHost').value.trim(), document.getElementById('optPlexToken').value.trim())">${I18N.t('web_card_plex_player_find')}</button></div>
+        <datalist id="optPlexPlayers"></datalist>
+        <div class="hint" id="optPlexPlayerFound"></div>
+        <div class="hint">${I18N.t('web_card_plex_player_hint')}</div>
+      </div>
       <div id="optPlexMrmc" style="display:none">
         <label>${I18N.t('web_card_plex_mrmc_host')}</label><input type="text" id="optPlexMrmcHost" placeholder="192.168.1.30">
         <label>${I18N.t('web_card_plex_mrmc_port')}</label><input type="number" id="optPlexMrmcPort" min="1" max="65535" placeholder="8080">
@@ -797,6 +806,8 @@ function giPageFieldsHtml(label) {
     <select id="giPage">
       <option value="">${I18N.t('web_card_grid_page_none')}</option>
       ${pages.map(n => `<option value="${escapeAttr(n)}">${escapeAttr(n)}</option>`).join('')}
+      <option value="__prev__">‹ ${I18N.t('web_page_prev')}</option>
+      <option value="__next__">› ${I18N.t('web_page_next')}</option>
     </select>
     <select id="giPageMode">
       <option value="page">${I18N.t('web_card_as_a_full_page_default')}</option>
@@ -1868,7 +1879,8 @@ function fillCardForm(card) {
     document.getElementById('optPlexShowShows').checked = o.show_recently_added_shows !== false;
     document.getElementById('optPlexItemsPerRow').value = o.items_per_row ?? 12;
     document.getElementById('optPlexShowSearch').checked = o.show_search !== false;
-    document.getElementById('optPlexPlayWith').value = ['mrmc', 'rivulet'].includes(o.play_with) ? o.play_with : 'plex';
+    document.getElementById('optPlexPlayWith').value = ['mrmc', 'rivulet', 'player'].includes(o.play_with) ? o.play_with : 'plex';
+    document.getElementById('optPlexPlayer').value = o.player || '';
     document.getElementById('optPlexMrmcHost').value = o.mrmc_host || '';
     document.getElementById('optPlexMrmcPort').value = o.mrmc_port ?? '';
     document.getElementById('optPlexMrmcApp').value = o.mrmc_app || '';
@@ -2226,7 +2238,17 @@ function addCardToPage() {
     if (!isNaN(plexItemsPerRow) && plexItemsPerRow !== 12) newCard.options.items_per_row = plexItemsPerRow;
     if (!document.getElementById('optPlexShowSearch').checked) newCard.options.show_search = false;
     // 1.6.0: Rivulet or MrMC on the Apple TV plays the film (Plex for Apple TV ignores the item in its links).
-    ['play_with', 'mrmc_host', 'mrmc_port', 'mrmc_app'].forEach(k => delete newCard.options[k]);
+    ['play_with', 'mrmc_host', 'mrmc_port', 'mrmc_app', 'player'].forEach(k => delete newCard.options[k]);
+    // 1.6.4: a Plex player, straight from the remote.
+    if (document.getElementById('optPlexPlayWith').value === 'player') {
+      const player = document.getElementById('optPlexPlayer').value.trim();
+      if (!player) {
+        alert(I18N.t('web_card_alert_plex_player'));
+        return;
+      }
+      newCard.options.play_with = 'player';
+      newCard.options.player = player;
+    }
     if (document.getElementById('optPlexPlayWith').value === 'rivulet') newCard.options.play_with = 'rivulet';
     if (document.getElementById('optPlexPlayWith').value === 'mrmc') {
       const mrmcHost = document.getElementById('optPlexMrmcHost').value.trim();
@@ -2551,11 +2573,38 @@ function resetLightSwatches() {
   renderLightSwatches();
 }
 
-/** The Plex card's MrMC fields, shown when it plays with MrMC (1.6.0). */
+/**
+ * 1.6.4: the Plex players the server knows, in [listId]'s list for [inputId]; [host] / [token]: a
+ * Plex card's own server, else the remote's. Nothing found: says so under the field.
+ */
+async function findPlexPlayers(inputId, listId, host, token) {
+  const list = document.getElementById(listId);
+  const hint = document.getElementById(inputId + 'Found');
+  const say = text => { if (hint) hint.textContent = text; };
+  say(I18N.t('web_card_plex_player_searching'));
+  try {
+    const q = new URLSearchParams();
+    if (host) q.set('host', host);
+    if (token) q.set('token', token);
+    const res = await fetch('/plex-players?' + q.toString());
+    const data = await res.json().catch(() => ({}));
+    // 1.6.4: what went wrong said, not an empty line (no Plex server set, an older remote…).
+    if (!res.ok) return say(I18N.t('web_card_plex_player_error', (data && data.error) || ('HTTP ' + res.status)));
+    const players = (data && data.players) || [];
+    if (list) list.innerHTML = players.map(p => `<option value="${escapeAttr(p.name)}">${escapeAttr(p.product || '')}</option>`).join('');
+    say(players.length ? I18N.t('web_card_plex_player_found', players.map(p => p.name).join(' · ')) : I18N.t('web_card_plex_player_none'));
+  } catch (e) {
+    say(I18N.t('web_card_plex_player_error', String((e && e.message) || e)));
+  }
+}
+
+/** The Plex card's MrMC fields, shown when it plays with MrMC (1.6.0); a Plex player's (1.6.4). */
 function plexPlayWithChanged() {
   const box = document.getElementById('optPlexMrmc');
   const sel = document.getElementById('optPlexPlayWith');
   if (box && sel) box.style.display = sel.value === 'mrmc' ? '' : 'none';
+  const pl = document.getElementById('optPlexPlayerBox');
+  if (pl && sel) pl.style.display = sel.value === 'player' ? '' : 'none';
   const riv = document.getElementById('optPlexRivuletHint');
   if (riv && sel) riv.style.display = sel.value === 'rivulet' ? '' : 'none';
 }

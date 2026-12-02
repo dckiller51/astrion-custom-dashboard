@@ -8,7 +8,6 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.BatteryManager
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -16,6 +15,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.net.toUri
 import com.custom.astrion.AppLogs
+import com.custom.astrion.AstrionStorage
 import com.custom.astrion.BuildConfig
 import com.custom.astrion.FindMyRemote
 import com.custom.astrion.R
@@ -338,10 +338,10 @@ class ConfigServer(
     private var ringOriginalAlarmVolume: Int? = null
 
     private val iconsDir: File
-        get() = File(Environment.getExternalStorageDirectory(), "astrion/icons").apply { mkdirs() }
+        get() = AstrionStorage.file("icons").apply { mkdirs() }
 
     private val irDatabaseDir: File
-        get() = File(Environment.getExternalStorageDirectory(), "astrion/ir-database").apply { mkdirs() }
+        get() = AstrionStorage.file("ir-database").apply { mkdirs() }
 
     /**
      * Keeps the processor (not the screen) awake while someone uses the web page (1.4.4). With the

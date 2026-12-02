@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
-import android.os.Environment
 import android.os.Process
 import java.io.File
 import java.text.SimpleDateFormat
@@ -34,7 +33,7 @@ object AppLogs {
 
     /** `/sdcard/astrion/logs`, next to dashboard.json: reachable over USB or with a file manager. */
     val dir: File
-        get() = File(Environment.getExternalStorageDirectory(), "astrion/logs")
+        get() = AstrionStorage.file("logs")
 
     fun dump(context: Context? = null): String {
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())

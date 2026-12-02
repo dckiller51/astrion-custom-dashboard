@@ -286,6 +286,8 @@
     <string name="media_state_buffering">Chargement</string>
     <string name="media_state_on">Allumé</string>
     <string name="media_state_off">Éteint</string>
+    <string name="media_state_unavailable">Indisponible</string>
+    <string name="media_state_standby">En veille</string>
     <string name="volume_muted">Muet</string>
 
     <!-- Dock screen & find-my-remote overlay -->
@@ -359,4 +361,7 @@
     <string name="psn_gold">Or</string>
     <string name="psn_silver">Argent</string>
     <string name="psn_bronze">Bronze</string>
+    <string name="plex_play_refused">Home Assistant n\'a pas lancé la lecture : %1$s</string>
+    <string name="plex_player_missing">%1$s n\'est pas parmi vos lecteurs Plex : ouvrez Plex dessus, avec le contrôle à distance autorisé</string>
+    <string name="plex_player_refused">%1$s n\'a pas lancé la lecture (%2$s)</string>
 </resources>

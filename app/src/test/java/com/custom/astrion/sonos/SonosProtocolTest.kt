@@ -138,8 +138,12 @@ class SonosProtocolTest {
         )
         val a = SonosProtocol.media(salon, 25, false, playback, listOf("media_player.sonos_salon"), listOf(radio), "now")
         assertEquals(0.25, a["volume_level"])
-        assertEquals("Miles Davis - So What", a["media_title"])
-        assertEquals("FIP", a["media_artist"])
+        // 1.6.4, as Home Assistant: the song, its artist, the station as the channel.
+        assertEquals("So What", a["media_title"])
+        assertEquals("Miles Davis", a["media_artist"])
+        assertEquals("FIP", a["media_channel"])
+        // No song cover: the favourite's picture.
+        assertEquals(radio.art ?: a["entity_picture"], a["entity_picture"])
         assertEquals("FIP", a["source"])
         assertEquals(true, a["shuffle"])
         assertEquals("all", a["repeat"])
@@ -219,5 +223,38 @@ class SonosProtocolTest {
             body.contains("<u:SetAVTransportURI xmlns:u=\"urn:schemas-upnp-org:service:AVTransport:1\"><CurrentURI>a&amp;b</CurrentURI>")
         )
         assertEquals("\"urn:schemas-upnp-org:service:AVTransport:1#Play\"", SonosProtocol.soapAction(SonosService.AV_TRANSPORT, "Play"))
+    }
+
+    @Test
+    fun `a radio's now playing line`() {
+        assertEquals(
+            SonosProtocol.RadioSong("Kim Wilde", "Cambodia"),
+            SonosProtocol.radioSong("TYPE=SNG|TITLE Cambodia|ARTIST Kim Wilde|ALBUM Select")
+        )
+        assertEquals(SonosProtocol.RadioSong("Miles Davis", "So What"), SonosProtocol.radioSong("Miles Davis - So What"))
+        assertEquals(SonosProtocol.RadioSong(null, "Le journal"), SonosProtocol.radioSong("Le journal"))
+        // An ad, a jingle: the station shows instead.
+        assertNull(SonosProtocol.radioSong("TYPE=AD|TITLE This station is brought to you by a very long advertisement"))
+        assertNull(SonosProtocol.radioSong("BR P|TYPE=AD|TITLE …"))
+        assertNull(SonosProtocol.radioSong(""))
+        // dikkeharry's TuneIn ad: a file name, not a song.
+        assertNull(SonosProtocol.radioSong("bump_sonic_pre_pre.mp3?aw_0_1st.playerid=opt"))
+        assertEquals(
+            SonosProtocol.RadioSong("Billie Holiday", "This Year's Kisses [1937]"),
+            SonosProtocol.radioSong("Billie Holiday - This Year's Kisses [1937]")
+        )
+    }
+
+    @Test
+    fun `a radio with no cover shows the station's picture`() {
+        val p = SonosPlayback(uri = "x-sonosapi-stream:s1234?sid=254", mediaTitle = "Radio 1", mediaArt = "http://cdn/logo.png")
+        assertEquals("http://cdn/logo.png", SonosProtocol.radioArt(p, emptyList(), "192.168.1.40"))
+        assertEquals(
+            "http://192.168.1.40:1400/getaa?s=1&u=x-sonosapi-stream%3As1234%3Fsid%3D254",
+            SonosProtocol.radioArt(p.copy(mediaArt = null), emptyList(), "192.168.1.40")
+        )
+        val a = SonosProtocol.media(salon, 20, false, p.copy(transport = "PLAYING"), emptyList(), emptyList(), "now")
+        assertEquals("Radio 1", a["media_title"])
+        assertEquals("http://cdn/logo.png", a["entity_picture"])
     }
 }

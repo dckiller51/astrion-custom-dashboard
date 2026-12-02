@@ -1,6 +1,5 @@
 package com.custom.astrion.cards.impl
 
-import android.os.Environment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.custom.astrion.AstrionStorage
 import com.custom.astrion.R
 import com.custom.astrion.ScreenCapture
 import com.custom.astrion.cards.CardConfig
@@ -82,7 +82,7 @@ internal object QuickPickers {
      * or `disney.png` for "Disney+".
      */
     fun uploadedIcons(): Map<String, String> = runCatching {
-        val root = File(Environment.getExternalStorageDirectory(), "astrion/icons")
+        val root = AstrionStorage.file("icons")
         fun icons(dir: File) = dir.listFiles().orEmpty().filter { it.isFile && it.extension.lowercase() in IMAGE_EXTENSIONS }
         // 1.5.2: a direct device's imported icons are in its folder; one uploaded at the top wins.
         val nested = root.listFiles().orEmpty().filter { it.isDirectory }.flatMap { icons(it) }

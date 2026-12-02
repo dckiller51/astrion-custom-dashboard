@@ -2,9 +2,15 @@ package com.custom.astrion.cards.impl
 
 import android.content.Context
 import android.util.Log
+import android.widget.Toast
+import com.custom.astrion.R
 import com.custom.astrion.cards.CardConfig
 import com.custom.astrion.ha.HaClient
 import com.custom.astrion.ha.ServiceCall
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 private const val TAG = "PlexPlayback"
 private const val MRMC_PORT = 8080
@@ -21,7 +27,9 @@ internal data class PlexPlayTarget(
     val playEntity: String?,
     val playContentType: String,
     val mrmc: MrmcTarget?,
-    val rivulet: Boolean
+    val rivulet: Boolean,
+    /** 1.6.4, `play_with: "player"`: a Plex player played on straight from the remote, by its name (`player`). */
+    val player: String? = null
 )
 
 internal object PlexPlayback {
@@ -52,20 +60,23 @@ internal object PlexPlayback {
             // "video" for a client of Home Assistant's Plex integration; its Apple TV integration needs "url".
             playContentType = opt("play_content_type") ?: "video",
             mrmc = mrmc,
-            rivulet = playWith == "rivulet"
+            rivulet = playWith == "rivulet",
+            player = opt("player")?.takeIf { playWith == "player" }
         )
     }
 
-    /** Plays [ratingKey] on [target]: MrMC, Rivulet, the Plex client, else opens the Plex app. */
+    /** Plays [ratingKey] on [target]: MrMC, Rivulet, a Plex player, the Plex client, else opens the Plex app. */
     fun play(context: Context, client: HaClient, server: PlexServer, target: PlexPlayTarget, machineId: String?, ratingKey: String) {
         val mrmc = target.mrmc
+        val player = target.player
         when {
+            player != null -> playOnPlayer(context, server, player, machineId, ratingKey)
             mrmc != null -> {
                 Log.i(TAG, "play $ratingKey with MrMC on ${mrmc.host}")
                 MrmcPlayer.play(context, client, server, mrmc, ratingKey)
             }
             target.rivulet -> playWithRivulet(client, target, ratingKey)
-            else -> playOnClient(client, target, machineId, ratingKey)
+            else -> playOnClient(context, client, target, machineId, ratingKey)
         }
     }
 
@@ -74,24 +85,74 @@ internal object PlexPlayback {
         client.callService(ServiceCall.of("media_player", "select_source", target.mediaEntity, "source" to target.source))
     }
 
-    private fun playOnClient(client: HaClient, target: PlexPlayTarget, machineId: String?, ratingKey: String) {
+    /**
+     * What a Plex client is sent for [ratingKey] on the server [machineId] (1.6.4): a client of
+     * Home Assistant's Plex integration ("video", …) takes `plex://<server>/<item>`, the link its
+     * own media browser makes; "url" (Home Assistant's Apple TV integration) takes the Plex app's
+     * link. The Plex app's link was sent to both before: the Plex integration refused it, and
+     * nothing played (a Samsung TV, a Xiaomi box).
+     */
+    fun clientLink(contentType: String, machineId: String, ratingKey: String): String = if (contentType == "url") {
+        // The Plex app's own link (an Android TV box through its integration, an Apple TV): the
+        // form Plex for Android TV 2026 opens on the title's page (the older plex://preplay/… only
+        // opened Plex's home; a tester's Xiaomi box). Playback starts with Watch, on the TV.
+        "plex://libraries/$machineId/unmatched/${java.net.URLEncoder.encode("/library/metadata/${itemId(ratingKey)}", "UTF-8")}"
+    } else {
+        "plex://$machineId/${itemId(ratingKey)}"
+    }
+
+    /** An item's number from its key, "/library/metadata/71141" → "71141" (1.6.4: the cards give the key). */
+    fun itemId(key: String): String = ITEM.find(key)?.groupValues?.get(1) ?: key.trim('/')
+
+    private val ITEM = Regex("/library/metadata/(\\d+)")
+
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+
+    private fun playOnClient(context: Context, client: HaClient, target: PlexPlayTarget, machineId: String?, ratingKey: String) {
         // The Plex client plays the item only when it's connected (the TV's Plex app open); an
         // Apple TV added in Astrion only opens the app: Plex on tvOS ignores the item in its links.
-        if (target.playEntity != null && machineId != null) {
-            val link = "plex://preplay/?metadataKey=$ratingKey&server=$machineId"
-            Log.i(TAG, "play on ${target.playEntity}: $link")
-            client.callService(
+        val entity = target.playEntity
+        if (entity != null && machineId != null) {
+            val link = clientLink(target.playContentType, machineId, ratingKey)
+            Log.i(TAG, "play on $entity: $link")
+            val call =
                 ServiceCall.of(
                     "media_player",
                     "play_media",
-                    target.playEntity,
+                    entity,
                     "media_content_type" to target.playContentType,
                     "media_content_id" to link
                 )
-            )
+            // 1.6.4: Home Assistant's refusal shown, rather than nothing happening.
+            scope.launch {
+                val error = client.callServiceChecked(call) ?: return@launch
+                Log.w(TAG, "Home Assistant refused to play on $entity: $error")
+                Toast.makeText(context, context.getString(R.string.plex_play_refused, error), Toast.LENGTH_LONG).show()
+            }
         } else {
             Log.i(TAG, "open the Plex app on ${target.mediaEntity} (${if (machineId == null) "no server id" else "no play_entity"})")
             openApp(client, target)
+        }
+    }
+
+    /** 1.6.4: straight from the remote to the Plex player [name], as a phone casts; what went wrong shown. */
+    private fun playOnPlayer(context: Context, server: PlexServer, name: String, machineId: String?, ratingKey: String) {
+        Log.i(TAG, "play $ratingKey on the Plex player \"$name\"")
+        scope.launch {
+            val serverId = machineId ?: PlexApi.fetchIdentity(server.host, server.token)
+            val failure =
+                if (serverId == null) {
+                    PlexCompanion.Failure.Refused("no Plex server")
+                } else {
+                    PlexCompanion.play(server.host, server.token, serverId, name, itemId(ratingKey))
+                } ?: return@launch
+            Log.w(TAG, "the Plex player \"$name\" didn't play $ratingKey: $failure")
+            val text =
+                when (failure) {
+                    PlexCompanion.Failure.NoPlayer -> context.getString(R.string.plex_player_missing, name)
+                    is PlexCompanion.Failure.Refused -> context.getString(R.string.plex_player_refused, name, failure.reason)
+                }
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
 

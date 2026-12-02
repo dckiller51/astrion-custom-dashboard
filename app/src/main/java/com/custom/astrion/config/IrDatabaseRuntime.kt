@@ -1,7 +1,7 @@
 package com.custom.astrion.config
 
-import android.os.Environment
 import android.util.Log
+import com.custom.astrion.AstrionStorage
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -75,7 +75,7 @@ private typealias CategoryIndex = Map<String, Map<String, ModelData>>
 object IrDatabaseRuntime {
 
     private val baseDir: File
-        get() = File(Environment.getExternalStorageDirectory(), "astrion/ir-database")
+        get() = AstrionStorage.file("ir-database")
 
     private val categoryCache = mutableMapOf<String, CategoryIndex?>()
     private val resolvedCache = mutableMapOf<String, IrStepConfig?>()

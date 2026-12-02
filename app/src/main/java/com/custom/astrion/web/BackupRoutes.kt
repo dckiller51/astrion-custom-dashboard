@@ -1,9 +1,9 @@
 package com.custom.astrion.web
 
 import android.content.Context
-import android.os.Environment
 import android.util.Log
 import androidx.core.content.edit
+import com.custom.astrion.AstrionStorage
 import com.custom.astrion.BuildConfig
 import com.custom.astrion.config.BackupArchive
 import com.custom.astrion.config.BackupException
@@ -32,7 +32,7 @@ import org.json.JSONObject
  */
 class BackupRoutes(private val context: Context, private val onRestored: () -> Unit) {
     private val root: File
-        get() = File(Environment.getExternalStorageDirectory(), "astrion")
+        get() = AstrionStorage.root
 
     /** The response for a backup route, or null when [uri] isn't one. */
     fun serve(uri: String, session: IHTTPSession): Response? = when (uri) {

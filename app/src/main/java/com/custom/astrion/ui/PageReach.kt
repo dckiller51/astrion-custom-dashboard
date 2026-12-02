@@ -40,5 +40,20 @@ internal object PageReach {
         else -> false
     }
 
+    /**
+     * The page a ‹ › button (or a "next page" / "previous page" tile or key, 1.6.4) goes to from
+     * [current]: the next one towards [forward] that isn't fully hidden ([hidden], one flag per
+     * page), as a swipe would land; null at the end (no wrapping round).
+     */
+    fun step(hidden: List<Boolean>, current: Int, forward: Boolean): Int? {
+        val dir = if (forward) 1 else -1
+        var i = current + dir
+        while (i in hidden.indices) {
+            if (!hidden[i]) return i
+            i += dir
+        }
+        return null
+    }
+
     private const val EDGE = 0.001f
 }

@@ -286,6 +286,8 @@
     <string name="media_state_buffering">Buffering</string>
     <string name="media_state_on">On</string>
     <string name="media_state_off">Off</string>
+    <string name="media_state_unavailable">Unavailable</string>
+    <string name="media_state_standby">Standby</string>
     <string name="volume_muted">Muted</string>
 
     <!-- Dock screen & find-my-remote overlay -->
@@ -359,4 +361,7 @@
     <string name="psn_gold">Gold</string>
     <string name="psn_silver">Silver</string>
     <string name="psn_bronze">Bronze</string>
+    <string name="plex_play_refused">Home Assistant didn\'t play it: %1$s</string>
+    <string name="plex_player_missing">%1$s isn\'t among your Plex players: open Plex on it, with remote control allowed</string>
+    <string name="plex_player_refused">%1$s didn\'t play it (%2$s)</string>
 </resources>
