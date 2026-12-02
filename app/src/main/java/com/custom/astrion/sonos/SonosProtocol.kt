@@ -33,6 +33,8 @@ data class SonosPlayback(
     val uri: String? = null,
     /** The radio station or the favourite's name (GetMediaInfo). */
     val mediaTitle: String? = null,
+    /** 1.6.4: the station's or the favourite's picture (GetMediaInfo), for a radio with no song cover. */
+    val mediaArt: String? = null,
     val track: SonosTrack? = null,
     val duration: Long? = null,
     val position: Long? = null
@@ -99,6 +101,18 @@ object SonosProtocol {
 
     private const val SECONDS_PER_MINUTE = 60
     private const val SECONDS_PER_HOUR = 3600
+    private const val DASH = " - "
+    private val FILE_LIKE = Regex("""^https?://|\.(mp3|aac|m4a|ogg|mp4)(\?|$)|\?\S*=""", RegexOption.IGNORE_CASE)
+    private val RADIO_SCHEMES =
+        listOf(
+            "x-sonosapi-stream:",
+            "x-sonosapi-radio:",
+            "x-rincon-mp3radio:",
+            "x-sonosapi-hls:",
+            "hls-radio:",
+            "aac:",
+            "x-sonos-http:sonos-radio"
+        )
     private const val MAX_VOLUME = 100
 
     // ---- SOAP -------------------------------------------------------------------
@@ -227,6 +241,7 @@ object SonosProtocol {
             playMode = SonosXml.text(settings, "PlayMode") ?: "NORMAL",
             uri = uri,
             mediaTitle = SonosXml.text(mediaInfo, "CurrentURIMetaData")?.let { SonosXml.text(it, "title") }?.takeIf { it.isNotBlank() },
+            mediaArt = SonosXml.text(mediaInfo, "CurrentURIMetaData")?.let { artUrl(SonosXml.text(it, "albumArtURI"), host) },
             track = track(SonosXml.text(positionInfo, "TrackMetaData"), host),
             duration = seconds(SonosXml.text(positionInfo, "TrackDuration")),
             position = seconds(SonosXml.text(positionInfo, "RelTime"))
@@ -312,7 +327,7 @@ object SonosProtocol {
         a["shuffle"] = shuffleOf(p.playMode)
         a["repeat"] = repeatOf(p.playMode)
         sourceOf(p.uri, favorites)?.let { a["source"] = it }
-        nowPlaying(p, a)
+        nowPlaying(p, a, favorites, spec.host)
         p.duration?.takeIf { it > 0 }?.let { a["media_duration"] = it }
         p.position?.let {
             a["media_position"] = it
@@ -322,19 +337,73 @@ object SonosProtocol {
         return a
     }
 
-    /** The title, artist, album and cover; none for the TV (it says nothing of what it plays). */
-    private fun nowPlaying(p: SonosPlayback, a: MutableMap<String, Any?>) {
-        val t = p.track
-        val title = t?.stream ?: t?.title ?: p.mediaTitle ?: return
-        if (p.uri?.startsWith("x-sonos-htastream:") == true) return
-        a["media_title"] = title
-        a["media_content_type"] = "music"
-        // A radio: its station as the artist; a track: its artist.
-        val artist = if (t?.stream != null) p.mediaTitle?.takeIf { it != title } else t?.artist ?: p.mediaTitle?.takeIf { it != title }
-        artist?.let { a["media_artist"] = it }
-        t?.album?.let { a["media_album_name"] = it }
-        t?.art?.let { a["entity_picture"] = it }
+    /** A radio's song (1.6.4), as Home Assistant reads it: artist and title, or null for none (an ad, a jingle). */
+    data class RadioSong(val artist: String?, val title: String)
+
+    /**
+     * A radio's "now playing" line as its song: "TYPE=SNG|TITLE …|ARTIST …" (TuneIn, iHeart),
+     * "Artist - Title", or the line as the title; null for another "TYPE=…" (an ad) or nothing.
+     */
+    fun radioSong(stream: String?): RadioSong? {
+        val line = stream?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if ("TYPE=SNG|" in line) {
+            val tags = line.split('|').filter { ' ' in it }.associate { it.substringBefore(' ') to it.substringAfter(' ').trim() }
+            val title = tags["TITLE"]?.takeIf { it.isNotBlank() } ?: return null
+            return RadioSong(tags["ARTIST"]?.takeIf { it.isNotBlank() }, title)
+        }
+        if (line.startsWith("TYPE=") || line.contains("|TYPE=")) return null
+        // A file or an address instead of a song (TuneIn's ads: "bump_sonic_pre_pre.mp3?aw_0_1st.playerid=…").
+        if (FILE_LIKE.containsMatchIn(line)) return null
+        val dash = line.indexOf(" - ")
+        return if (dash > 0) RadioSong(line.substring(0, dash).trim(), line.substring(dash + DASH.length).trim()) else RadioSong(null, line)
     }
+
+    /**
+     * A radio's picture when its song has none (1.6.4, TuneIn): the station's, the favourite's, else
+     * the one the speaker makes for what it plays.
+     */
+    fun radioArt(p: SonosPlayback, favorites: List<SonosFavorite>, host: String): String? {
+        val uri = p.uri ?: return null
+        return p.mediaArt
+            ?: favorites.firstOrNull { it.uri == uri }?.art
+            ?: "http://$host:$PORT/getaa?s=1&u=${java.net.URLEncoder.encode(uri, "UTF-8")}"
+    }
+
+    /** The title, artist, album and cover; none for the TV (it says nothing of what it plays). */
+    private fun nowPlaying(p: SonosPlayback, a: MutableMap<String, Any?>, favorites: List<SonosFavorite>, host: String) {
+        if (p.uri?.startsWith("x-sonos-htastream:") == true) return
+        val t = p.track
+        val shown = if (t?.stream != null || isRadio(p.uri)) radioPlaying(p, favorites, host) else trackPlaying(p)
+        if (shown.isEmpty()) return
+        a.putAll(shown)
+        a["media_content_type"] = "music"
+    }
+
+    /** 1.6.4, as Home Assistant: the song and its artist, the station as the channel; an ad shows the station. */
+    private fun radioPlaying(p: SonosPlayback, favorites: List<SonosFavorite>, host: String): Map<String, Any?> {
+        val t = p.track
+        val song = radioSong(t?.stream)
+        val station = p.mediaTitle
+        val title = song?.title ?: station ?: t?.title?.takeIf { radioSong(it) != null } ?: return emptyMap()
+        val out = linkedMapOf<String, Any?>("media_title" to title)
+        (song?.artist ?: station?.takeIf { it != title })?.let { out["media_artist"] = it }
+        station?.let { out["media_channel"] = it }
+        out["entity_picture"] = t?.art ?: radioArt(p, favorites, host)
+        return out
+    }
+
+    private fun trackPlaying(p: SonosPlayback): Map<String, Any?> {
+        val t = p.track
+        val title = t?.title ?: p.mediaTitle ?: return emptyMap()
+        val out = linkedMapOf<String, Any?>("media_title" to title)
+        (t?.artist ?: p.mediaTitle?.takeIf { it != title })?.let { out["media_artist"] = it }
+        t?.album?.let { out["media_album_name"] = it }
+        t?.art?.let { out["entity_picture"] = it }
+        return out
+    }
+
+    /** A stream (a radio): TuneIn, a station's own stream, HLS… */
+    fun isRadio(uri: String?): Boolean = uri != null && RADIO_SCHEMES.any { uri.startsWith(it) }
 
     // ---- services ---------------------------------------------------------------
 

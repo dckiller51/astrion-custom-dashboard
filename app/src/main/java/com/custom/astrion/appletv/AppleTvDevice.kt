@@ -16,6 +16,13 @@ import java.util.concurrent.atomic.AtomicReference
 fun interface AppleTvResolver {
     /** Blocks up to [timeoutMs]; returns null when the service isn't found. */
     fun resolve(serviceName: String, kind: AppleTvServiceKind, timeoutMs: Long): AppleTvEndpoint?
+
+    /**
+     * 1.6.4: the [kind] service of the Apple TV at [host], found by browsing, when its name no
+     * longer resolves (renamed, or tvOS gave it another name after an update): its port can
+     * change with a restart. Null when none answers; blocks a few seconds.
+     */
+    fun findByHost(host: String, kind: AppleTvServiceKind): AppleTvEndpoint? = null
 }
 
 /**
@@ -164,15 +171,32 @@ class AppleTvDevice(
 
     private fun candidateEndpoints(): List<AppleTvEndpoint> {
         val out = LinkedHashSet<AppleTvEndpoint>()
-        if (spec.serviceName.isNotBlank()) {
-            runCatching {
-                resolver?.resolve(spec.serviceName, AppleTvServiceKind.Companion, RESOLVE_TIMEOUT_MS)
-            }.getOrNull()?.let { out.add(it) }
+        val byName =
+            spec.serviceName.takeIf { it.isNotBlank() }?.let { name ->
+                runCatching { resolver?.resolve(name, AppleTvServiceKind.Companion, RESOLVE_TIMEOUT_MS) }.getOrNull()
+            }
+        if (byName != null) {
+            out.add(byName)
+        } else if (lastFailed) {
+            // 1.6.4: its name no longer found, and its last address refused: the Apple TV is looked
+            // for on the network by its address, as its port changes when it restarts.
+            val host = lastEndpoint.host.ifBlank { spec.host }
+            val found = runCatching { resolver?.findByHost(host, AppleTvServiceKind.Companion) }.getOrNull()
+            log(
+                "[${spec.name}] \"${spec.serviceName}\" not found by name; on the network at $host: ${found?.let {
+                    "port ${it.port}"
+                } ?: "nothing"}"
+            )
+            found?.let { out.add(it) }
         }
         out.add(lastEndpoint)
         out.add(AppleTvEndpoint(spec.host, spec.port))
         return out.filter { it.host.isNotBlank() && it.port > 0 }
     }
+
+    /** The last connection attempt was refused (1.6.4): the next one also looks for the Apple TV by its address. */
+    @Volatile
+    private var lastFailed = false
 
     private fun tryConnect(lost: Semaphore): Boolean {
         for (endpoint in candidateEndpoints()) {
@@ -199,11 +223,13 @@ class AppleTvDevice(
                     lastEndpoint = endpoint
                     onEndpointChanged(endpoint)
                 }
+                lastFailed = false
                 log("[${spec.name}] connected to ${endpoint.host}:${endpoint.port}")
                 synchronized(connectedLock) { connectedLock.notifyAll() }
                 return true
             } catch (e: Exception) {
                 log("[${spec.name}] connect to ${endpoint.host}:${endpoint.port} failed: ${e.message}")
+                lastFailed = true
                 runCatching { c.close() }
                 client = null
             }

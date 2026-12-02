@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.4-beta] - 2026-12-02
+
+### Added
+
+- **Plex: play on a Plex player, without Home Assistant** (*Play with › A Plex player* on the Plex and media remote cards, `play_with: "player"`): **Play** goes straight from the remote to the Plex app on a TV or a box (Samsung, LG, Android TV, Xiaomi…), as a phone casts to it: a play queue on your server, then "play it" sent to the player. **Find** lists the players on your network (Plex's own local search, as a phone finds them to cast), and those your server and your Plex account know. A request from the community.
+- **TV guide card: the text size** (*Text size* in the builder, `text_size`): small, normal, large or extra large (or a number, 0.7 to 1.6), for the programmes, the times, the channels and the programme's page; the rows grow with it. A request from the Sanytron forum.
+- **‹ › buttons to change page** (*‹ › buttons on the page bar* under the builder's page list, `"pageArrows": true`): beside the page bar's dots, to the previous and next page as a swipe would go, hidden pages skipped; dimmed at the ends. Tiles and hotkeys can also go to the **next page** or the **previous page** (`"page": "__next__"` / `"__prev__"`), with the bar hidden too: on the remote's own page keys, say. The bar can also sit **above the pages** (*Page bar: at the top*, `"pageBarPosition": "top"`). A request from the Sanytron forum.
+- **Ready for the Astrion HA100 Pro (Android 12)**: one APK for both remotes (same screen, same keys, same IR, as Sanytron confirmed). On Android 11 and later, the remote keeps its files (`dashboard.json`, icons, IR database, logs, backups) in its own folder, `/sdcard/Android/data/com.custom.astrion/files/astrion`, as Android no longer allows a shared one: the web page works the same, and a dashboard's `/sdcard/astrion/…` paths (icons, floor plan) are read from there. It also asks once to be left out of battery optimisation, so its connections stay up while the screen is off. The HA100 (Android 8.1) keeps `/sdcard/astrion`, nothing changes there.
+
+### Fixed
+
+- **Sonos radios (TuneIn…) as in Home Assistant** (dikkeharry's tests): the song's title and its artist apart (*Beginner Boys* · *Simple Minds*), the station as the channel, and the station's logo when the song has no cover (it showed the Sonos tile). An ad's file name (`bump_sonic_pre_pre.mp3?…`) or an ad line no longer shows as the title: the station does.
+- **Media player card: the volume − and + buttons had the mute button's icons** (a struck speaker for −): they now show − and +.
+- **"Unavailable" and "Standby" translated** on the media cards (a Sonos speaker asleep showed "Unavailable" in every language).
+- **Apple TV: the commands lost after the Apple TV restarted** (an update…): its remote-control service had moved to another port, and when its name no longer answered on the network the remote kept trying the old one ("connection refused" every minute, *not connected*). It now looks for the Apple TV by its address on the network, and follows the new port. Now playing (another service) kept working.
+- **Plex: "Watch" did nothing on a client of Home Assistant's Plex integration** (a Samsung TV, an Android TV box): the remote sent the Plex app's link, which the integration refuses. It now sends the integration's own (`plex://<server>/<item>`), and a play refused by Home Assistant shows its reason on the remote. With the type `url` (an Android TV box through its integration), the remote now sends the link Plex for Android TV opens on the title's page (`plex://libraries/<server>/unmatched/…`): the older `plex://preplay/…` only opened Plex's home. Press Watch on the TV to start it. A box with Chromecast built-in (a Xiaomi, a Shield…) plays the item itself through its **Google Cast** entity with the type `video`, as Home Assistant's Plex integration casts it.
+
 ## [1.6.3-beta] - 2026-11-26
 
 ### Added

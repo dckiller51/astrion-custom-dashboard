@@ -14,12 +14,15 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Storage access for /sdcard/astrion/dashboard.json (Android 8.1 / HA100) -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Storage access for /sdcard/astrion/dashboard.json (Android 8.1 / HA100). Android 11 and
+         later (the HA100 Pro): the app's own folder, no permission (AstrionStorage). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <!-- Screen management and motion wake lock -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 12+ (HA100 Pro): asked once to be left out of battery optimisation (Doze). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Infrared (IR) transmitter capabilities -->
     <uses-feature android:name="android.hardware.consumerir" android:required="false" />

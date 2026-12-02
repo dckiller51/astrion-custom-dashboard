@@ -54,6 +54,10 @@ data class AppConfig(
      * get its height. For a remote that changes pages with keys and tiles only; the bar's swipe up to a
      * page's `linkedPage` goes with it. */
     val showPageIndicator: Boolean = true,
+    /** `pageArrows: true` (1.6.4): ‹ › buttons beside the dots of the page bar, to the page a swipe would land on. */
+    val pageArrows: Boolean = false,
+    /** `pageBarPosition: "top"` (1.6.4): the page bar above the pages instead of under them. */
+    val pageBarTop: Boolean = false,
     /** The Home Assistant entities this dashboard uses — the only ones the remote receives
      * (1.5.2, see [DashboardEntities]). Null = every entity, as before. */
     val haEntities: Set<String>? = null

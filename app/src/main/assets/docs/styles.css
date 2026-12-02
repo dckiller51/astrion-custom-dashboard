@@ -443,6 +443,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   .preview-page-bar .pb-dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 5px; background: var(--control); cursor: pointer; }
   .preview-page-bar .pb-dot.on { width: 10px; height: 10px; background: var(--accent); }
   .preview-page-bar .pb-more { color: var(--muted); font-size: 12px; margin: 0 2px; }
+  .preview-page-bar .pb-arrow { color: var(--accent); font-size: 20px; font-weight: 700; padding: 0 8px; cursor: pointer; line-height: 1; }
+  .preview-page-bar .pb-arrow.off { color: var(--muted); opacity: .35; cursor: default; }
   .preview-page-bar .pb-name { justify-self: end; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .preview-hscroll { scrollbar-width: none; }
   .preview-hscroll::-webkit-scrollbar { display: none; }

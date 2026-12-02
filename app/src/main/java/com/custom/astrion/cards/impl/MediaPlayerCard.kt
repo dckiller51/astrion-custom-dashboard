@@ -1001,6 +1001,9 @@ internal fun mediaStateLabel(state: String?): String = when (state) {
     "buffering" -> stringResource(R.string.media_state_buffering)
     "on" -> stringResource(R.string.media_state_on)
     "off", null -> stringResource(R.string.media_state_off)
+    // 1.6.4: a speaker asleep or gone (Sonos), and a player in standby, translated too.
+    "unavailable" -> stringResource(R.string.media_state_unavailable)
+    "standby" -> stringResource(R.string.media_state_standby)
     else -> state.replaceFirstChar { it.uppercase() }
 }
 
@@ -1062,8 +1065,9 @@ internal fun computeVolumeButtons(e: EntityState?, controls: List<String>): List
         out += MpButton(if (muted) MdiIcons.VolumeOff else MdiIcons.VolumeHigh, "volume_mute", listOf("is_volume_muted" to !muted))
     }
     if ("buttons" in controls && e.supports(Feature.VOLUME_STEP)) {
-        out += MpButton(MdiIcons.VolumeOff, "volume_down")
-        out += MpButton(MdiIcons.VolumeHigh, "volume_up")
+        // 1.6.4: − and +, as Home Assistant's card; they had the mute button's icons (dikkeharry).
+        out += MpButton(MdiIcons.VolumeMinus, "volume_down")
+        out += MpButton(MdiIcons.VolumePlus, "volume_up")
     }
     return out
 }

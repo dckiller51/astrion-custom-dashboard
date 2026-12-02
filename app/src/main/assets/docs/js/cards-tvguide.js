@@ -24,6 +24,13 @@ function tvGuideFormHtml() {
     <label class="inline-check"><input type="checkbox" id="optTvGuideNext" checked> ${I18N.t('web_card_tvguide_show_next')}</label>
     <label class="inline-check"><input type="checkbox" id="optTvGuideProgress" checked> ${I18N.t('web_card_tvguide_show_progress')}</label>
     <label class="inline-check"><input type="checkbox" id="optTvGuideLogo" checked> ${I18N.t('web_card_tvguide_show_logo')}</label>
+    <label>${I18N.t('web_card_tvguide_text_size')}</label>
+    <select id="optTvGuideTextSize">
+      <option value="small">${I18N.t('web_card_tvguide_text_small')}</option>
+      <option value="normal">${I18N.t('web_card_tvguide_text_normal')}</option>
+      <option value="large">${I18N.t('web_card_tvguide_text_large')}</option>
+      <option value="xlarge">${I18N.t('web_card_tvguide_text_xlarge')}</option>
+    </select>
     <label>${I18N.t('web_card_tvguide_player')}</label>
     <input type="text" id="optTvGuidePlayer" placeholder="media_player.shield">
     <div class="hint">${I18N.t('web_card_tvguide_player_hint')}</div>
@@ -121,12 +128,16 @@ function moveTvGuideRow(i, d) {
 
 const TVG_ACTION_KEYS = ['service', 'target_entity', 'data'];
 
+/** The card's text sizes (1.6.4), as the remote scales them. */
+const TVG_TEXT_SIZES = { small: 0.85, normal: 1, large: 1.2, xlarge: 1.4 };
+
 function fillTvGuideForm(o) {
   document.getElementById('optTvGuideTitle').value = o.title || '';
   document.getElementById('optTvGuideNext').checked = o.show_next !== false;
   document.getElementById('optTvGuideProgress').checked = o.show_progress !== false;
   document.getElementById('optTvGuideLogo').checked = o.show_logo !== false;
   document.getElementById('optTvGuideTap').value = o.tap === 'action' ? 'action' : 'details';
+  document.getElementById('optTvGuideTextSize').value = TVG_TEXT_SIZES[o.text_size] ? o.text_size : 'normal';
   document.getElementById('optTvGuidePlayer').value = o.player || '';
   window._pendingTvGuide = JSON.parse(JSON.stringify(Array.isArray(o.channels) ? o.channels : []));
   renderTvGuideRows();
@@ -136,6 +147,10 @@ function fillTvGuideForm(o) {
 function collectTvGuideForm(out) {
   syncTvGuideRows();
   ['title', 'show_next', 'show_progress', 'show_logo', 'tap', 'player', 'channels'].forEach(k => delete out[k]);
+  // 1.6.4: a number typed in the JSON stays; a size picked here replaces it.
+  const size = document.getElementById('optTvGuideTextSize').value;
+  if (size !== 'normal') out.text_size = size;
+  else if (typeof out.text_size !== 'number') delete out.text_size;
   const player = document.getElementById('optTvGuidePlayer').value.trim();
   if (player) out.player = player;
   const title = document.getElementById('optTvGuideTitle').value.trim();
@@ -188,10 +203,11 @@ function tvGuidePreviewHtml(card, idx) {
         ${o.show_next !== false ? `<div style="color:#9FB6BD;font-size:11px">${I18N.t('web_card_tvguide_preview_next')}</div>` : ''}
       </div>
     </div>`).join('');
+  const scale = typeof o.text_size === 'number' ? Math.min(1.6, Math.max(0.7, o.text_size)) : (TVG_TEXT_SIZES[o.text_size] || 1);
   return `
     <div class="card">
       <div class="card-title"><span>${cxEsc(o.title || I18N.t('web_modal_type_tv_guide'))}</span><span><span class="remove" style="color:#00E5FF" onclick="editCard(${idx})">✎</span> <span class="remove" onclick="removeCard(${idx})">✕</span></span></div>
-      ${rows}
+      <div style="zoom:${scale}">${rows}</div>
     </div>`;
 }
 

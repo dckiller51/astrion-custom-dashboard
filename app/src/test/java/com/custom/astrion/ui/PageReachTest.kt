@@ -53,4 +53,15 @@ class PageReachTest {
         assertFalse(PageReach.blocksFling(2.6f, 900f, reach))
         assertTrue(PageReach.blocksFling(0f, -900f, reach))
     }
+
+    @Test
+    fun stepSkipsHiddenPagesAndStopsAtTheEnds() {
+        val hidden = listOf(false, true, false, false, true)
+        assertEquals(2, PageReach.step(hidden, 0, forward = true))
+        assertEquals(0, PageReach.step(hidden, 2, forward = false))
+        assertEquals(3, PageReach.step(hidden, 2, forward = true))
+        // Only hidden pages beyond: nowhere to go, no wrapping round.
+        assertNull(PageReach.step(hidden, 3, forward = true))
+        assertNull(PageReach.step(hidden, 0, forward = false))
+    }
 }

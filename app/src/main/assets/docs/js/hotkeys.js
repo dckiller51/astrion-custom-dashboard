@@ -328,7 +328,9 @@ function populateHkPageSelect() {
     .map(s => `<option value="${s.value}">${I18N.t(s.labelKey)}</option>`)
     .join('');
   select.innerHTML =
-    `<optgroup label="${I18N.t('web_hotkey_optgroup_pages')}">${pageOptions}</optgroup>` +
+    `<optgroup label="${I18N.t('web_hotkey_optgroup_pages')}">${pageOptions}` +
+    // 1.6.4: the page beside the shown one, as a swipe.
+    `<option value="__prev__">‹ ${I18N.t('web_page_prev')}</option><option value="__next__">› ${I18N.t('web_page_next')}</option></optgroup>` +
     `<optgroup label="${I18N.t('web_hotkey_optgroup_shortcuts')}">${shortcutOptions}</optgroup>`;
 }
 
@@ -562,6 +564,8 @@ async function onHkTargetChange() {
 }
 
 function describeHotkey(h) {
+  // 1.6.4: the page beside the shown one.
+  if (h.page === '__next__' || h.page === '__prev__') return (h.page === '__next__' ? '› ' : '‹ ') + I18N.t(h.page === '__next__' ? 'web_page_next' : 'web_page_prev');
   if (h.page) return I18N.t(h.pageMode === 'popup' ? 'web_hotkey_desc_page_popup' : 'web_hotkey_desc_page', h.page);
   if (h.openOverlay) return I18N.t(h.openOverlay === 'activities' ? 'web_hotkey_desc_overlay_activities' : 'web_hotkey_desc_overlay_settings');
   if (h.openCurrentActivityRoom) return I18N.t('web_hotkey_desc_current_activity', h.openCurrentActivityRoom);

@@ -1,7 +1,7 @@
 package com.custom.astrion.config
 
-import android.os.Environment
 import android.util.Log
+import com.custom.astrion.AstrionStorage
 import com.custom.astrion.cards.CardConfig
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -28,9 +28,9 @@ import kotlinx.serialization.json.put
  * back to DashboardConfig.default. The app never crashes over a bad config; it
  * simply displays an onscreen notice.
  *
- * Path: [Environment.getExternalStorageDirectory]/astrion/dashboard.json. Shared
- * storage keeps the file editable over `adb push` or any file manager; MainActivity
- * requests the storage permission at runtime (Android 8.1 on the HA100).
+ * Path: `dashboard.json` in [com.custom.astrion.AstrionStorage.root]: the shared
+ * `/sdcard/astrion` on the HA100 (editable over `adb push` or any file manager; MainActivity
+ * requests the storage permission at runtime), the app's own folder on Android 11 and later.
  *
  * JSON shape:
  * {
@@ -84,7 +84,7 @@ object DashboardLoader {
     private const val MAX_INPUT_AGAIN_MS = 60_000
 
     val configFile: File
-        get() = File(Environment.getExternalStorageDirectory(), "astrion/dashboard.json")
+        get() = AstrionStorage.file("dashboard.json")
 
     private val json =
         Json {
@@ -198,7 +198,9 @@ object DashboardLoader {
                 weather,
                 keepOn,
                 swipePages = (root["swipePages"] as? JsonPrimitive)?.booleanOrNull ?: true,
-                showPageIndicator = (root["showPageIndicator"] as? JsonPrimitive)?.booleanOrNull ?: true
+                showPageIndicator = (root["showPageIndicator"] as? JsonPrimitive)?.booleanOrNull ?: true,
+                pageArrows = (root["pageArrows"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                pageBarTop = (root["pageBarPosition"] as? JsonPrimitive)?.contentOrNull == "top"
             ).let { it.copy(haEntities = DashboardEntities.of(root, it)) }
         }
         else -> error("top level must be an object or array")

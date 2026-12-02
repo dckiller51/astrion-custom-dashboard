@@ -261,6 +261,16 @@ object MdiIcons {
         )
     }
 
+    /** Mushroom-style volume down (1.6.4): the volume buttons used the mute icons. */
+    val VolumeMinus: ImageVector by lazy {
+        mdi("mdi_volume_minus", "M3,9H7L12,4V20L7,15H3V9M14,11H22V13H14V11Z")
+    }
+
+    /** Mushroom-style volume up (1.6.4). */
+    val VolumePlus: ImageVector by lazy {
+        mdi("mdi_volume_plus", "M3,9H7L12,4V20L7,15H3V9M14,11H17V8H19V11H22V13H19V16H17V13H14V11Z")
+    }
+
     /** Mushroom-style speaker/volume icon, slashed — [MediaPlayerCard] muted state. */
     val VolumeOff: ImageVector by lazy {
         mdi(

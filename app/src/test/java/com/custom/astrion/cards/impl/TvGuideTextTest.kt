@@ -31,4 +31,16 @@ class TvGuideTextTest {
         assertNull(TvGuideText.linkAction(null, "101"))
         assertNull(TvGuideText.linkAction("media_player.sky", " "))
     }
+
+    @Test
+    fun textSizes() {
+        assertEquals(1f, TvGuideText.textScale(null))
+        assertEquals(1f, TvGuideText.textScale("normal"))
+        assertEquals(0.85f, TvGuideText.textScale("small"))
+        assertEquals(1.4f, TvGuideText.textScale("xlarge"))
+        assertEquals(1.3f, TvGuideText.textScale(1.3))
+        // Out of range: kept readable, and on the screen.
+        assertEquals(1.6f, TvGuideText.textScale(3))
+        assertEquals(0.7f, TvGuideText.textScale(0.2))
+    }
 }

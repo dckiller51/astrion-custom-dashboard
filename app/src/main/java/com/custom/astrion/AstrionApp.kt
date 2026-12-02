@@ -55,6 +55,7 @@ class AstrionApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AstrionStorage.init(this)
         HaLabels.init(this)
         AppLogs.rememberRun(this)
         installDeviceStateStore()

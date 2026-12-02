@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.custom.astrion.AstrionStorage
 import java.io.File
 
 /**
@@ -25,7 +26,7 @@ import java.io.File
  * sites keep their existing fallback (placeholder / blank spacer).
  */
 fun decodeIconSampled(path: String, targetPx: Int, trim: Boolean = false): ImageBitmap? {
-    val f = File(path)
+    val f = File(AstrionStorage.resolve(path))
     if (!f.exists()) return null
     return runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

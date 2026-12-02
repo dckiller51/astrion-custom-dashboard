@@ -29,6 +29,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -388,6 +389,26 @@ class HaClient(
             }
         Log.d(TAG, "callService: ${call.domain}.${call.service} entity=${call.entityId} data=${call.data}")
         send(msg)
+    }
+
+    /**
+     * [call], waiting for Home Assistant's answer (1.6.4): null when done (or handled on the
+     * remote, or no answer in time), else Home Assistant's error message, to show.
+     */
+    suspend fun callServiceChecked(call: ServiceCall): String? {
+        if (localServiceHandler?.invoke(call) == true) return null
+        val fields =
+            buildJsonObject {
+                put("domain", call.domain)
+                put("service", call.service)
+                if (call.data.isNotEmpty()) put("service_data", JsonObject(call.data))
+                put("target", buildJsonObject { call.entityId?.let { put("entity_id", it) } })
+            }
+        Log.d(TAG, "callService (checked): ${call.domain}.${call.service} entity=${call.entityId} data=${call.data}")
+        val reply = request("call_service", fields) ?: return null
+        if ((reply["success"] as? JsonPrimitive)?.booleanOrNull != false) return null
+        val error = reply["error"] as? JsonObject
+        return (error?.get("message") as? JsonPrimitive)?.contentOrNull ?: (error?.get("code") as? JsonPrimitive)?.contentOrNull ?: "error"
     }
 
     /**

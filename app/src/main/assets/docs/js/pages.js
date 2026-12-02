@@ -165,6 +165,9 @@ function normalizeDashboardData(parsed) {
     // Only written when turned off (both default to true), so they round-trip like the ones above.
     swipePages: parsed.swipePages === false ? false : undefined,
     showPageIndicator: parsed.showPageIndicator === false ? false : undefined,
+    // 1.6.4: off by default, only written when on.
+    pageArrows: parsed.pageArrows === true ? true : undefined,
+    pageBarPosition: parsed.pageBarPosition === 'top' ? 'top' : undefined,
   };
   if (data.pages.length === 0) {
     data.pages.push({ name: "Home", cards: [], hotkeys: [], longHotkeys: [] });

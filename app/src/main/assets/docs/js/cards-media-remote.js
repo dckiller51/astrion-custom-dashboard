@@ -94,6 +94,7 @@ const MR_PLEX_GUIDE_FIELDS = [
   ['optMrPlexMrmcHost', 'plex_mrmc_host', ''],
   ['optMrPlexMrmcPort', 'plex_mrmc_port', ''],
   ['optMrPlexMrmcApp', 'plex_mrmc_app', ''],
+  ['optMrPlexPlayer', 'plex_player', ''],
   ['optMrGuide', 'guide', 'none'],
   ['optMrGuideCommand', 'guide_command', ''],
   ['optMrGuidePage', 'guide_page', '']
@@ -109,6 +110,7 @@ function mrPlexToggle() {
   show('mrPlexAppBox', how === 'plex');
   show('mrPlexRivuletBox', how === 'rivulet');
   show('mrPlexMrmcBox', how === 'mrmc');
+  show('mrPlexPlayerBox', how === 'player');
 }
 
 function mrGuideToggle() {
@@ -184,7 +186,16 @@ function mediaRemoteFormHtml() {
         <option value="plex">${I18N.t('web_card_plex_play_with_plex')}</option>
         <option value="rivulet">${I18N.t('web_card_plex_play_with_rivulet')}</option>
         <option value="mrmc">${I18N.t('web_card_plex_play_with_mrmc')}</option>
+        <option value="player">${I18N.t('web_card_plex_play_with_player')}</option>
       </select>
+      <div id="mrPlexPlayerBox">
+        <label>${I18N.t('web_card_plex_player')}</label>
+        <div class="btn-row"><input type="text" id="optMrPlexPlayer" list="mrPlexPlayers" placeholder="Plex for Android (TV)" style="flex:1;min-width:0;margin:0">
+          <button type="button" class="secondary" onclick="findPlexPlayers('optMrPlexPlayer', 'mrPlexPlayers')">${I18N.t('web_card_plex_player_find')}</button></div>
+        <datalist id="mrPlexPlayers"></datalist>
+        <div class="hint" id="optMrPlexPlayerFound"></div>
+        <div class="hint">${I18N.t('web_card_plex_player_hint')}</div>
+      </div>
       <div id="mrPlexAppBox">
         <label>${I18N.t('web_card_plex_play_entity')}</label>
         <input type="text" id="optMrPlexPlayEntity" list="mrPlayers" placeholder="media_player.plex_…">
@@ -267,7 +278,8 @@ function fillMediaRemoteForm(o) {
   document.getElementById('optMrDetailsPage').value = o.details_page || '';
   document.getElementById('optMrSearchIn').value = o.search_in === 'plex' ? 'plex' : 'music';
   document.getElementById('optMrLibrary').value = o.library === 'plex' ? 'plex' : 'device';
-  document.getElementById('optMrPlexPlayWith').value = ['rivulet', 'mrmc'].includes(o.plex_play_with) ? o.plex_play_with : 'plex';
+  document.getElementById('optMrPlexPlayWith').value = ['rivulet', 'mrmc', 'player'].includes(o.plex_play_with) ? o.plex_play_with : 'plex';
+  document.getElementById('optMrPlexPlayer').value = o.plex_player || '';
   document.getElementById('optMrPlexPlayEntity').value = o.plex_play_entity || '';
   document.getElementById('optMrPlexPlayType').value = o.plex_play_content_type === 'url' ? 'url' : 'video';
   document.getElementById('optMrPlexSource').value = o.plex_source || '';
@@ -332,9 +344,10 @@ function collectMediaRemoteForm(out) {
   if (out.guide !== 'key') delete out.guide_command;
   if (out.guide !== 'page') delete out.guide_page;
   if (out.plex_play_with !== 'mrmc') ['plex_mrmc_host', 'plex_mrmc_port', 'plex_mrmc_app'].forEach(k => delete out[k]);
+  if (out.plex_play_with !== 'player') delete out.plex_player;
   if (out.plex_play_with) ['plex_play_entity', 'plex_play_content_type', 'plex_source'].forEach(k => delete out[k]);
   if (out.library !== 'plex' && out.search_in !== 'plex') {
-    ['plex_play_with', 'plex_play_entity', 'plex_play_content_type', 'plex_source', 'plex_mrmc_host', 'plex_mrmc_port', 'plex_mrmc_app'].forEach(k => delete out[k]);
+    ['plex_play_with', 'plex_play_entity', 'plex_play_content_type', 'plex_source', 'plex_mrmc_host', 'plex_mrmc_port', 'plex_mrmc_app', 'plex_player'].forEach(k => delete out[k]);
   }
   const size = document.getElementById('optMrSize').value;
   if (size !== 'full') out.size = size; else delete out.size;

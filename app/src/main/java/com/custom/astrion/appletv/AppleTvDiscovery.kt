@@ -138,6 +138,9 @@ class AppleTvDiscovery(context: Context) : AppleTvResolver {
         return synchronized(names) { names.toSet() }
     }
 
+    override fun findByHost(host: String, kind: AppleTvServiceKind): AppleTvEndpoint? =
+        scan(kind).firstOrNull { it.host == host }?.let { AppleTvEndpoint(it.host, it.port) }
+
     override fun resolve(serviceName: String, kind: AppleTvServiceKind, timeoutMs: Long): AppleTvEndpoint? = withMulticastLock {
         val info = resolveInfo(kind, serviceName, timeoutMs) ?: return@withMulticastLock null
         val found = toDiscovered(kind, info) ?: return@withMulticastLock null

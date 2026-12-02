@@ -2,6 +2,7 @@ package com.custom.astrion.web
 
 import android.content.Context
 import com.custom.astrion.cards.impl.PlexApi
+import com.custom.astrion.cards.impl.PlexCompanion
 import com.custom.astrion.config.RemoteSettings
 import com.custom.astrion.tmdb.MediaInfoSource
 import fi.iki.elonen.NanoHTTPD
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -21,6 +23,8 @@ import org.json.JSONObject
  *  GET  /plex        {configured, host, mediaInfo}: never the token itself
  *  POST /plex        host, token (empty: removes it; absent: keeps it), mediaInfo ("auto", "plex", "tmdb")
  *  POST /plex-test   host, token (else the saved ones) → {ok, machineId} when the server answers
+ *  GET  /plex-players {players: [{name, id, product}]}: the Plex players the server and its account know
+ *                    (1.6.4, the cards' "Play with: a Plex player"); host, token: a Plex card's own, else the saved ones
  *  GET  /plex-art    path=/library/… → that picture from the server, the token added here (what's
  *                    playing's poster, see tmdb/PlexNowPlaying: entity attributes never carry the token)
  *
@@ -41,6 +45,7 @@ class PlexRoutes(private val context: Context, private val onChanged: () -> Unit
             error(Response.Status.METHOD_NOT_ALLOWED, "method not allowed")
         }
         "/plex-art" -> art(session)
+        "/plex-players" -> players(session)
         else -> null
     }
 
@@ -80,6 +85,19 @@ class PlexRoutes(private val context: Context, private val onChanged: () -> Unit
         val id = runCatching { runBlocking { PlexApi.fetchIdentity(host, token) } }.getOrNull()
             ?: return error(Response.Status.SERVICE_UNAVAILABLE, "no Plex server answers at $host with this token")
         return json(Response.Status.OK, JSONObject().put("ok", true).put("machineId", id))
+    }
+
+    /** The Plex players, to pick one on the web page (1.6.4). */
+    private fun players(session: IHTTPSession): Response {
+        val p = session.parameters.mapValues { it.value.firstOrNull().orEmpty() }
+        val host = p["host"].orEmpty().trim().ifBlank { RemoteSettings.plexHost(context) }.trimEnd('/')
+        val token = p["token"].orEmpty().trim().ifBlank { RemoteSettings.plexToken(context) }
+        if (!HOST.matches(host) || token.isBlank()) return error(Response.Status.BAD_REQUEST, "no Plex server set")
+        val list = JSONArray()
+        PlexCompanion.playersBlocking(host, token).forEach {
+            list.put(JSONObject().put("name", it.name).put("id", it.id).put("product", it.product))
+        }
+        return json(Response.Status.OK, JSONObject().put("players", list))
     }
 
     /** A picture of the Plex server's library, fetched with the saved token. */

@@ -13,7 +13,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
+import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -95,6 +97,8 @@ import com.custom.astrion.ui.RingFoundOverlay
 import com.custom.astrion.ui.ScreenBack
 import com.custom.astrion.ui.VolumeHotkeyTrigger
 import com.custom.astrion.ui.collectAsLiveEntityMap
+import com.custom.astrion.ui.pageStepOf
+import com.custom.astrion.ui.pageStepTarget
 import com.custom.astrion.ui.toColors
 import com.custom.astrion.weather.LocalWeather
 import com.custom.astrion.web.ConfigServer
@@ -128,6 +132,7 @@ class MainActivity : ComponentActivity() {
         const val MOTION_TAG = "MotionWake"
         const val SCREEN_TAG = "ScreenTimeout"
         const val LONG_PRESS_MS = 1500L
+        const val BATTERY_ASKED = "battery_exemption_asked"
 
         /** Delay before restarting on a restored backup, so the web page gets its answer first (1.3.9). */
         const val RESTORE_RESTART_MS = 1500L
@@ -547,6 +552,22 @@ class MainActivity : ComponentActivity() {
 
     private val prefs by lazy { getSharedPreferences("astrion_settings", MODE_PRIVATE) }
 
+    /**
+     * Android 12 and later (the HA100 Pro, 1.6.4): asked once to leave the remote out of battery
+     * optimisation, so Doze doesn't cut its connections while the screen is off (Sanytron's
+     * advice). The HA100 (Android 8.1) is left as it is.
+     */
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun askBatteryExemption() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || prefs.getBoolean(BATTERY_ASKED, false)) return
+        val pm = getSystemService(POWER_SERVICE) as? PowerManager ?: return
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        prefs.edit().putBoolean(BATTERY_ASKED, true).apply()
+        runCatching {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        }.onFailure { Log.w("MainActivity", "battery optimisation exemption not asked", it) }
+    }
+
     /** Backing state for the settings page's "Wake on movement" switch —
      * persisted, and toggled live via setWakeOnMotion() without a restart. */
     private var wakeOnMotionEnabled by mutableStateOf(true)
@@ -634,7 +655,10 @@ class MainActivity : ComponentActivity() {
                 or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             )
 
-        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+        // Only for the shared /sdcard/astrion (Android 10 and earlier): later, the app's own folder needs none.
+        if (AstrionStorage.isShared() &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
             storagePermission.launch(
                 arrayOf(
                     Manifest.permission.READ_EXTERNAL_STORAGE,
@@ -642,6 +666,8 @@ class MainActivity : ComponentActivity() {
                 )
             )
         }
+
+        askBatteryExemption()
 
         wakeOnMotionEnabled = prefs.getBoolean("wake_on_motion_enabled", true)
         setupMotionWake()
@@ -1220,6 +1246,12 @@ class MainActivity : ComponentActivity() {
     /** `"page"`: jumps to that page, or with `"pageMode": "popup"` opens it as a popup (closing it
      * again if it's already the open one — see Dashboard's HotkeyPopupEffect). */
     private fun openPageHotkey(pageName: String, popup: Boolean): Boolean {
+        // 1.6.4: "__next__" / "__prev__", the page beside this one, as a swipe.
+        pageStepOf(pageName)?.let { forward ->
+            val active = activityRuntime?.activeByRoom?.value?.values?.filterNotNull()?.toSet().orEmpty()
+            pageStepTarget(dashboard.config.pages, currentPageIndex, forward, active)?.let { navTo(it, "hotkey page step") }
+            return true
+        }
         val idx = dashboard.config.pages.indexOfFirst { it.name.equals(pageName, ignoreCase = true) }
         if (idx < 0) return false
         if (popup) popupTarget = dashboard.config.pages[idx].name else navTo(idx, "hotkey page")
