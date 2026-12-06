@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.5-beta] - 2026-12-06
+
+### Added
+
+- **Google Cast, without Home Assistant (beta)** (*Devices › Direct devices › Players › + Add Google Cast devices*): the remote finds your Google Cast devices on the network (a Chromecast, a Google TV, an Android TV box or TV with Chromecast built-in, a Nest speaker) and drives them locally, as a phone does when it casts. Each one becomes `media_player.cast_<name>`: the app running, what it plays when the app tells it (title, artist or series, picture, progress), play/pause, stop, seek, previous/next, volume and mute; *Turn off* quits the app, and `play_media` with an address plays it on the device. Every change shows at once (the device tells it); a device that moves (DHCP) is found again. Where Android can't resolve what it finds (Android 8, a tester's Nest Hub and Google Homes), the remote asks the network itself (mDNS); if the search still finds nothing (some routers block it), type the device's IP address.
+- **Plex on a Google Cast device, without Home Assistant**: *Play with › A Plex player* also lists the Google Cast devices added in Astrion; **Play** casts the film to it through Plex's own receiver, as the Plex app on a phone does (a play queue on your server, then the film loaded on the device). For a box with Chromecast built-in (a Xiaomi, a Shield) whose Plex app isn't among the Plex players.
+- **Radios on a Google Cast device** (a Nest speaker, a Nest Hub…): the media player card's **Browse** lists the most listened-to radios of your country, its **Search music** finds a station by name or genre ("FIP", "jazz"), from the free radio-browser.info directory (no account). A station plays on the device with its name and logo. *Turn on* starts the device's own player, as with Home Assistant.
+
+- **What a Plex player plays, without Home Assistant** (media remote card, *Play with › A Plex player*): while the card shows, the remote follows what that Plex player plays from your Plex server's sessions, as Home Assistant's Plex integration does: the card turns to its player view (cover, title, synopsis, progress), with play/pause, seek, next/previous and stop sent to the player. A film started or changed on the TV itself shows too. The player is `media_player.astrion_plex_<name>`, usable as any card's *What plays, from*. Nothing is read while no such card shows, nor with the screen off.
+
+### Changed
+
+- **Muted shows in the top bar**: while the volume device is muted, a muted icon shows next to the Wi-Fi one instead of the volume popup staying over the bottom of the page (it hid the card's buttons there). Pressing Mute still shows the popup for a moment.
+
 ## [1.6.4-beta] - 2026-12-02
 
 ### Added

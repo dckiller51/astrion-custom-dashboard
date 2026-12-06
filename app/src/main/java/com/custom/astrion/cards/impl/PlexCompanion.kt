@@ -44,6 +44,9 @@ internal object PlexCompanion {
     private val json = Json { ignoreUnknownKeys = true }
     private val commandId = AtomicInteger(1)
 
+    /** The players last found, by id: their own addresses, for the commands after a play (1.6.5). */
+    private val known = java.util.concurrent.ConcurrentHashMap<String, PlexPlayer>()
+
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
     /** The server's `GET /clients`: the players it sees on the network. */
@@ -209,6 +212,7 @@ internal object PlexCompanion {
         val fromAccount = call({ request(PLEX_TV_RESOURCES, token).build() })
         val account = fromAccount?.second?.let { element(it) as? JsonArray }?.let { parseResources(it) }.orEmpty()
         val all = merge(merge(local, server), account)
+        all.forEach { known[it.id] = it }
         // 1.6.4: in the log, where each list came from (Find showed nothing for a tester).
         Log.i(
             TAG,
@@ -228,17 +232,49 @@ internal object PlexCompanion {
         data class Refused(val reason: String) : Failure()
     }
 
+    /** A play queue on the server for [ratingKey]: its id, or why not. Blocking. */
+    fun createQueue(host: String, token: String, serverId: String, ratingKey: String): Result<String> {
+        val base = host.trimEnd('/')
+        val queue =
+            call({ request("$base/playQueues?${queueQuery(serverId, ratingKey)}", token).post(ByteArray(0).toRequestBody(null)).build() })
+        return queue?.second?.let { queueId(it) }?.let { Result.success(it) }
+            ?: Result.failure(IllegalStateException("play queue: HTTP ${queue?.first ?: "-"}"))
+    }
+
+    /** The server's `/status/sessions` (1.6.5: what its players play): HTTP code and text; null without an answer. Blocking. */
+    fun sessionsText(host: String, token: String): Pair<Int, String>? {
+        val url = "${host.trimEnd('/')}/status/sessions"
+        return call({ request(url, token).build() })
+    }
+
+    /** The id of the player named [name] as the last search found it (1.6.5); null before a search. */
+    fun knownId(name: String): String? = find(known.values.toList(), name)?.id
+
+    /**
+     * A remote-control command to the player [playerId] (1.6.5: pause, play, seek… from the card's
+     * player view): at its own addresses when a play found them, else through the server. True when
+     * it took it. Blocking.
+     */
+    fun command(host: String, token: String, playerId: String, path: String, params: Map<String, String>): Boolean {
+        val base = host.trimEnd('/')
+        val all = params + ("commandID" to commandId.getAndIncrement().toString())
+        val query = all.entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
+        val tries = known[playerId]?.uris.orEmpty().map { it.trimEnd('/') } + base
+        for (uri in tries) {
+            val answer = call({ request("$uri/player/playback/$path?$query", token, playerId).build() }) ?: continue
+            if (answer.first in HTTP_OK_MIN..HTTP_OK_MAX) return true
+        }
+        Log.i(TAG, "the player $playerId didn't take $path")
+        return false
+    }
+
     /** Plays [ratingKey] of the server [serverId] at [host] on the player named [playerName]; null when it took it. */
     suspend fun play(host: String, token: String, serverId: String, playerName: String, ratingKey: String): Failure? =
         withContext(Dispatchers.IO) {
             val base = host.trimEnd('/')
             val player = find(playersBlocking(base, token), playerName) ?: return@withContext Failure.NoPlayer
-            val queue =
-                call({
-                    request("$base/playQueues?${queueQuery(serverId, ratingKey)}", token).post(ByteArray(0).toRequestBody(null)).build()
-                })
             val queueId =
-                queue?.second?.let { queueId(it) } ?: return@withContext Failure.Refused("play queue: HTTP ${queue?.first ?: "-"}")
+                createQueue(base, token, serverId, ratingKey).getOrElse { return@withContext Failure.Refused(it.message.orEmpty()) }
             val query = playQuery(ratingKey, serverId, base, token, queueId, commandId.getAndIncrement())
             // The player's own addresses first, then through the server (it passes it on to the player).
             val tries = player.uris.map { it.trimEnd('/') } + base

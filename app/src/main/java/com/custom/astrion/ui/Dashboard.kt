@@ -1055,7 +1055,12 @@ private fun DashboardContent(inputs: DashboardContentInputs) {
             // here from the bottom-indicator swipe-up below) — Settings is
             // now just a regular assignable hotkey (openOverlay: "settings"),
             // see the Hotkeys tab.
-            TopStatusBar(onSwipeDown = { overlayState.onShowActivitiesChange(true) })
+            // 1.6.5: a muted volume target shows as an icon in the bar, not a popup over the page.
+            val volumeTarget = volumeTargetOf(config, activeActivityIds, inputs.volumeEntityId, ctx)
+            TopStatusBar(
+                onSwipeDown = { overlayState.onShowActivitiesChange(true) },
+                muted = volumeEntityOf(volumeTarget, ctx)?.attrBoolean("is_volume_muted") == true
+            )
             ConnectionBanner(
                 connection,
                 webPageEnabled = ctx.deviceSettings.configServerEnabled,
@@ -1490,10 +1495,11 @@ private fun VolumePopupHost(trigger: VolumeHotkeyTrigger?, target: String?, ctx:
         delay(VOLUME_POPUP_MS)
         visible = null
     }
-    // 1.5.7: the popup stays up while the volume target is muted, whoever muted it (a hotkey,
-    // Home Assistant, another remote…): no sound and nothing on screen to say why was confusing.
-    // Unmuted elsewhere, it shows the volume a moment, then goes. A target without a readable
-    // mute state (IR, Harmony) never has `is_volume_muted`: unchanged.
+    // 1.5.7: muted, whoever muted it (a hotkey, Home Assistant, another remote…), the target says
+    // so: no sound and nothing on screen to say why was confusing. 1.6.5: the popup no longer stays
+    // up for it (it hid the buttons at the bottom of the page): the top bar shows a muted icon
+    // instead (see TopStatusBar). Unmuted elsewhere, it shows the volume a moment, then goes. A
+    // target without a readable mute state (IR, Harmony) never has `is_volume_muted`: unchanged.
     val targetMuted = volumeEntityOf(target, ctx)?.attrBoolean("is_volume_muted") == true
     var wasMuted by remember(target) { mutableStateOf(targetMuted) }
     LaunchedEffect(target, targetMuted) {
@@ -1505,8 +1511,7 @@ private fun VolumePopupHost(trigger: VolumeHotkeyTrigger?, target: String?, ctx:
             visible = null
         }
     }
-    val shownId = if (targetMuted) target else visible
-    val e = volumeEntityOf(shownId, ctx) ?: return
+    val e = volumeEntityOf(visible, ctx) ?: return
     val level = e.attrDouble("volume_level")?.toFloat()?.coerceIn(0f, 1f)
     val muted = e.attrBoolean("is_volume_muted") == true
 

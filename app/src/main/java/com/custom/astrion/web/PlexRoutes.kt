@@ -97,6 +97,10 @@ class PlexRoutes(private val context: Context, private val onChanged: () -> Unit
         PlexCompanion.playersBlocking(host, token).forEach {
             list.put(JSONObject().put("name", it.name).put("id", it.id).put("product", it.product))
         }
+        // 1.6.5: the Google Cast devices added in Astrion: Plex is cast to them, as a phone does.
+        RemoteSettings.casts(context).forEach {
+            list.put(JSONObject().put("name", it.name).put("id", it.entityId).put("product", "Google Cast"))
+        }
         return json(Response.Status.OK, JSONObject().put("players", list))
     }
 

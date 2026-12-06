@@ -167,6 +167,20 @@ data class SonosConfig(
 )
 
 /**
+ * One Google Cast device added on the web page (1.6.5): a Chromecast, a Google TV, an Android TV
+ * box or TV with Chromecast built-in, a Nest speaker… [id] is its Cast id (mDNS TXT `id`), [host]
+ * its last known address. Published as [entityId] (`media_player.cast_…`).
+ */
+data class CastConfig(
+    val id: String,
+    val name: String,
+    val entityId: String,
+    val host: String,
+    val port: Int = 8009,
+    val model: String = ""
+)
+
+/**
  * One Denon / Marantz AV receiver added on the web page (1.5.4), by IP; no pairing. [port] is the
  * one its web API answered on (8080 on AVR-X models from 2016, else 80). Published as [entityId]
  * (`media_player.denon_…`) plus the matching `remote.denon_…`.
@@ -288,6 +302,7 @@ object RemoteSettings {
     private const val KEY_SKYS = "skys" // JSON array, see SkyConfig
     private const val KEY_PLAYNITES = "playnites" // JSON array, see PlayniteConfig
     private const val KEY_SONOS = "sonos" // JSON array, see SonosConfig (1.6.3)
+    private const val KEY_CASTS = "casts" // JSON array, see CastConfig (1.6.5)
     private const val KEY_SAMSUNGS = "samsungs" // JSON array, see SamsungConfig
     private const val KEY_DENONS = "denons" // JSON array, see DenonConfig
     private const val KEY_HUES = "hues" // JSON array, see HueConfig (1.6.1)
@@ -930,6 +945,46 @@ object RemoteSettings {
             }
         prefs(context).edit(commit = true) { putString(KEY_SONOS, array.toString()) }
     }
+
+    /** All Google Cast devices added, in order (1.6.5). */
+    fun casts(context: Context): List<CastConfig> {
+        val raw = prefs(context).getString(KEY_CASTS, null) ?: return emptyList()
+        return try {
+            json.parseToJsonElement(raw).jsonArray.mapNotNull { el ->
+                val obj = el.jsonObject
+                fun str(key: String) = obj[key]?.jsonPrimitive?.content.orEmpty()
+                CastConfig(
+                    id = str("id").ifBlank { return@mapNotNull null },
+                    name = str("name").ifBlank { "Chromecast" },
+                    entityId = str("entityId").ifBlank { return@mapNotNull null },
+                    host = str("host"),
+                    port = str("port").toIntOrNull() ?: CAST_PORT,
+                    model = str("model")
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveCasts(context: Context, casts: List<CastConfig>) {
+        val array =
+            buildJsonArray {
+                casts.forEach { c ->
+                    addJsonObject {
+                        put("id", c.id)
+                        put("name", c.name)
+                        put("entityId", c.entityId)
+                        put("host", c.host)
+                        put("port", c.port.toString())
+                        put("model", c.model)
+                    }
+                }
+            }
+        prefs(context).edit(commit = true) { putString(KEY_CASTS, array.toString()) }
+    }
+
+    private const val CAST_PORT = 8009
 
     fun saveZidoos(context: Context, zidoos: List<ZidooConfig>) {
         val array =

@@ -44,6 +44,8 @@ import com.custom.astrion.androidtv.installAndroidTv
 import com.custom.astrion.appletv.AppleTvRegistry
 import com.custom.astrion.appletv.installAppleTv
 import com.custom.astrion.cards.DeviceSettingsState
+import com.custom.astrion.cast.CastRegistry
+import com.custom.astrion.cast.installCast
 import com.custom.astrion.config.ActivityRuntime
 import com.custom.astrion.config.DashboardConfig
 import com.custom.astrion.config.DashboardLoader
@@ -72,6 +74,8 @@ import com.custom.astrion.lgtv.LgTvRegistry
 import com.custom.astrion.lgtv.installLgTv
 import com.custom.astrion.playnite.PlayniteRegistry
 import com.custom.astrion.playnite.installPlaynite
+import com.custom.astrion.plex.PlexPlayerWatch
+import com.custom.astrion.plex.installPlexPlayerWatch
 import com.custom.astrion.samsung.SamsungRegistry
 import com.custom.astrion.samsung.installSamsung
 import com.custom.astrion.sky.SkyRegistry
@@ -473,6 +477,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var spotifyRegistry: SpotifyRegistry // Spotify accounts, direct (1.6.2)
     private lateinit var playniteRegistry: PlayniteRegistry // PCs running Playnite, direct (1.6.3)
     private lateinit var sonosRegistry: SonosRegistry // Sonos speakers, direct (1.6.3)
+    private lateinit var castRegistry: CastRegistry // Google Cast devices, direct (1.6.5)
+    private lateinit var plexPlayerWatch: PlexPlayerWatch // Plex players played on without HA, followed (1.6.5)
 
     /** Local IR blaster — used by hotkeys with irDevice+irCommand (see
      * runHotkey()) and shared with the composed-Activity switch executor in
@@ -611,6 +617,8 @@ class MainActivity : ComponentActivity() {
                 if (::spotifyRegistry.isInitialized) spotifyRegistry.setQuiet(quiet)
                 if (::playniteRegistry.isInitialized) playniteRegistry.setQuiet(quiet)
                 if (::sonosRegistry.isInitialized) sonosRegistry.setQuiet(quiet)
+                if (::castRegistry.isInitialized) castRegistry.setQuiet(quiet)
+                if (::plexPlayerWatch.isInitialized) plexPlayerWatch.setQuiet(quiet)
             }
         )
     }
@@ -787,6 +795,10 @@ class MainActivity : ComponentActivity() {
         configServer.playniteRegistry = playniteRegistry
         // After the Playnite one, chained the same way (1.6.3).
         sonosRegistry = installSonos(this, client, log = { Log.i("Sonos", it) })
+        // Google Cast devices (1.6.5), chained after Sonos.
+        castRegistry = installCast(this, client, log = { Log.i("Cast", it) })
+        // The Plex players played on without Home Assistant (1.6.5), chained after Cast.
+        plexPlayerWatch = installPlexPlayerWatch(this, client, log = { Log.i("PlexPlayer", it) })
         localWeather.attach(client)
         // What media players play (1.6.0), from the Plex server and/or TMDB, for every card;
         // started again when their settings change.
@@ -833,6 +845,8 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        plexPlayerWatch.stop()
+        castRegistry.stop()
         sonosRegistry.stop()
         playniteRegistry.stop()
         spotifyRegistry.stop()
@@ -1836,6 +1850,8 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        plexPlayerWatch.stop()
+        castRegistry.stop()
         sonosRegistry.stop()
         playniteRegistry.stop()
         spotifyRegistry.stop()
