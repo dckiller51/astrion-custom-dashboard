@@ -364,4 +364,5 @@
     <string name="plex_play_refused">Home Assistant n\'a pas lancé la lecture : %1$s</string>
     <string name="plex_player_missing">%1$s n\'est pas parmi vos lecteurs Plex : ouvrez Plex dessus, avec le contrôle à distance autorisé</string>
     <string name="plex_player_refused">%1$s n\'a pas lancé la lecture (%2$s)</string>
+    <string name="cast_radios_popular">Radios populaires</string>
 </resources>

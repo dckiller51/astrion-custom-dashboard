@@ -32,6 +32,7 @@ let samsungs = [];         // [{localId, name, entityId, host, mac, paired}] (1.
 let skys = [];             // [{localId, name, entityId, host, kind: 'skyq' | 'skyhd'}] (1.5.3)
 let playnites = [];        // [{localId, name, entityId, host, mac, hasCode}] (1.6.3); a new one also carries its code until saved
 let sonos = [];            // [{uuid, name, entityId, host, model, lineIn, tv}] (1.6.3)
+let casts = [];            // [{id, name, entityId, host, port, model}] (1.6.5)
 let spotifies = [];        // [{localId, name, account, paired, reachable, entityId}] (1.6.2), no token: it stays on the remote
 let hues = [];             // [{localId, name, host, paired, reachable, lights, groups, scenes}] (1.6.1), no key: it stays on the remote
 let lgTvs = [];            // [{localId, name, entityId, host, mac, paired}] (1.5.2), no key: it stays on the remote
@@ -91,6 +92,7 @@ async function loadAll() {
     spotifies = Array.isArray(data.spotifies) ? data.spotifies : [];
     playnites = Array.isArray(data.playnites) ? data.playnites : [];
     sonos = Array.isArray(data.sonos) ? data.sonos : [];
+    casts = Array.isArray(data.casts) ? data.casts : [];
     showRemoteIdentity(data.remote);
   } catch (e) {
     showToast(I18N.t('web_device_unreachable'), 'error');
@@ -126,7 +128,8 @@ async function reconcileAppleTvHaDevices() {
     .concat(samsungs.map(tv => ({ id: 'samsung_' + tv.localId, tv })))
     .concat(denons.map(tv => ({ id: 'denon_' + tv.localId, tv })))
     .concat(playnites.map(tv => ({ id: 'playnite_' + tv.localId, tv })))
-    .concat(sonos.map(tv => ({ id: 'sonos_' + tv.uuid, tv })));
+    .concat(sonos.map(tv => ({ id: 'sonos_' + tv.uuid, tv })))
+    .concat(casts.map(tv => ({ id: 'cast_' + tv.id, tv })));
   paired.forEach(({ id, tv }) => {
     const existing = dashboardData.haDevices.find(d => d.id === id);
     if (!existing) {
@@ -259,6 +262,7 @@ function renderDevicesList() {
   renderSpotifies();
   renderPlaynites();
   renderSonos();
+  renderCasts();
   renderDirectCounts();
 
   const tileIrCount = document.getElementById('tileIrCount');
@@ -320,7 +324,7 @@ function showDirectTab(tab) {
 /** Counts on the home tile and the tabs. */
 function renderDirectCounts() {
   const tv = appleTvs.length + androidTvs.length + lgTvs.length + skys.length + samsungs.length;
-  const players = zidoos.length + playnites.length;
+  const players = zidoos.length + playnites.length + casts.length;
   const audio = denons.length + spotifies.length + sonos.length;
   const light = hues.length;
   const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
@@ -362,7 +366,7 @@ function haDeviceKind(dev) {
   if (dev.domain === 'media_player') {
     if (/^appletv_/.test(obj) || /^sky_/.test(obj)) return 'box';
     if (/^androidtv_/.test(obj) || /^lgtv_/.test(obj) || /^samsung_/.test(obj)) return 'tv';
-    if (/^playnite_/.test(obj)) return 'player';
+    if (/^playnite_/.test(obj) || /^cast_/.test(obj)) return 'player';
     if (/^zidoo_/.test(obj)) return zidooKind({ entityId: dev.entityId }) === 'audio' ? 'audio' : 'player';
     if (/^denon_/.test(obj) || /^sonos_/.test(obj)) return 'audio';
     return 'media';
@@ -434,6 +438,7 @@ function closeDeviceForms() {
   setDisplay('spotifyForm', 'none');
   setDisplay('playniteForm', 'none');
   setDisplay('sonosForm', 'none');
+  setDisplay('castForm', 'none');
   setDisplay('irForm', 'none');
   editingHarmonyHubId = null;
   editingExtenderId = null;
@@ -496,6 +501,8 @@ async function openDeviceForm(type) {
     openPlayniteForm();
   } else if (type === 'sonos') {
     openSonosForm();
+  } else if (type === 'cast') {
+    openCastForm();
   } else if (type === 'spotify') {
     openSpotifyForm();
   } else if (type === 'hue') {
@@ -714,6 +721,15 @@ async function persistHaAndHubs() {
       body.append('sonos_model[]', s.model || '');
       body.append('sonos_linein[]', s.lineIn ? '1' : '0');
       body.append('sonos_tv[]', s.tv ? '1' : '0');
+    });
+    body.set('cast_present', '1'); // the Google Cast devices (1.6.5)
+    casts.forEach(c => {
+      body.append('cast_id[]', c.id || '');
+      body.append('cast_name[]', c.name || '');
+      body.append('cast_entityid[]', c.entityId || '');
+      body.append('cast_host[]', c.host || '');
+      body.append('cast_port[]', String(c.port || 8009));
+      body.append('cast_model[]', c.model || '');
     });
     body.set('spotify_present', '1'); // the Spotify accounts (1.6.2); their tokens stay on the remote
     spotifies.forEach(a => {

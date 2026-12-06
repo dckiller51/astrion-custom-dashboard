@@ -5,12 +5,16 @@ import android.util.Log
 import android.widget.Toast
 import com.custom.astrion.R
 import com.custom.astrion.cards.CardConfig
+import com.custom.astrion.cast.CastPlexItem
+import com.custom.astrion.cast.CastRegistry
 import com.custom.astrion.ha.HaClient
 import com.custom.astrion.ha.ServiceCall
+import com.custom.astrion.plex.PlexPlayerWatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "PlexPlayback"
 private const val MRMC_PORT = 8080
@@ -140,12 +144,18 @@ internal object PlexPlayback {
         Log.i(TAG, "play $ratingKey on the Plex player \"$name\"")
         scope.launch {
             val serverId = machineId ?: PlexApi.fetchIdentity(server.host, server.token)
+            val cast = CastRegistry.current?.takeIf { it.deviceName(name) != null }
             val failure =
-                if (serverId == null) {
-                    PlexCompanion.Failure.Refused("no Plex server")
-                } else {
-                    PlexCompanion.play(server.host, server.token, serverId, name, itemId(ratingKey))
-                } ?: return@launch
+                when {
+                    serverId == null -> PlexCompanion.Failure.Refused("no Plex server")
+                    // 1.6.5: a Google Cast device added in Astrion, cast to as a phone does.
+                    cast != null -> castPlex(cast, server, name, serverId, itemId(ratingKey))
+                    else -> PlexCompanion.play(server.host, server.token, serverId, name, itemId(ratingKey))
+                } ?: run {
+                    // 1.6.5: the card follows what the player plays now, without Home Assistant.
+                    PlexPlayerWatch.current?.refreshSoon()
+                    return@launch
+                }
             Log.w(TAG, "the Plex player \"$name\" didn't play $ratingKey: $failure")
             val text =
                 when (failure) {
@@ -155,6 +165,34 @@ internal object PlexPlayback {
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
+
+    /** A play queue, then the item cast to the Cast device [name] through Plex's receiver; null when sent. */
+    private suspend fun castPlex(
+        cast: CastRegistry,
+        server: PlexServer,
+        name: String,
+        serverId: String,
+        ratingKey: String
+    ): PlexCompanion.Failure? = withContext(Dispatchers.IO) {
+        val queueId =
+            PlexCompanion.createQueue(server.host, server.token, serverId, ratingKey).getOrElse {
+                return@withContext PlexCompanion.Failure.Refused(it.message.orEmpty())
+            }
+        val u = runCatching { java.net.URI(server.host.trimEnd('/')) }.getOrNull()
+        val item =
+            CastPlexItem(
+                serverId = serverId,
+                protocol = u?.scheme ?: "http",
+                address = u?.host ?: server.host,
+                port = u?.port?.takeIf { it > 0 } ?: PLEX_PORT,
+                token = server.token,
+                ratingKey = ratingKey,
+                queueId = queueId
+            )
+        if (cast.playPlex(name, item)) null else PlexCompanion.Failure.Refused("not connected")
+    }
+
+    private const val PLEX_PORT = 32400
 
     /** Rivulet on the Apple TV opens its own link: the item starts where it was left. */
     private fun playWithRivulet(client: HaClient, target: PlexPlayTarget, ratingKey: String) {

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.MutableState
@@ -79,6 +80,8 @@ import com.custom.astrion.cards.CardContext
 import com.custom.astrion.cards.CardRenderer
 import com.custom.astrion.ha.EntityState
 import com.custom.astrion.ha.ServiceCall
+import com.custom.astrion.plex.PlexPlayerState
+import com.custom.astrion.plex.PlexPlayerWatch
 import com.custom.astrion.ui.LocalPageBounds
 import com.custom.astrion.ui.PageBounds
 import com.custom.astrion.ui.ScreenBackHandler
@@ -141,6 +144,7 @@ class MediaRemoteCard : CardRenderer {
         var playerView by remember { mutableStateOf(false) }
         var detailsOpen by remember { mutableStateOf(false) }
         val r = Parts(ctx, config, playerId, remoteId, popup, deviceDialog, rememberPlex(config, playerId)) { playerView = true }
+        FollowPlexPlayer(config)
         // `now_playing_entity` (1.5.8): what plays, from another player while it plays (Plex on the
         // TV, say); the keys and the apps stay the player's (Zavie).
         val player = nowPlayingOf(config, ctx, playerId)
@@ -221,12 +225,30 @@ class MediaRemoteCard : CardRenderer {
         return (MIN_COVER - pad).toFloat()..(innerWidth / ratio - pad).coerceAtLeast((MIN_COVER - pad).toFloat())
     }
 
-    /** The player whose media shows: `now_playing_entity`'s while it plays, else the card's own. */
+    /**
+     * The player whose media shows: `now_playing_entity`'s while it plays, else the Plex player
+     * played on without Home Assistant while it plays (1.6.5), else the card's own.
+     */
     private fun nowPlayingOf(config: CardConfig, ctx: CardContext, playerId: String): EntityState? {
         val own = ctx.entities[playerId]
         val other = config.string("now_playing_entity")?.takeIf { it.isNotBlank() && it != playerId }?.let { ctx.entities[it] }
-        return other?.takeIf { it.state in ACTIVE_STATES } ?: own
+        val plex = directPlexPlayer(config)?.let { ctx.entities[PlexPlayerState.entityId(it)] }
+        return other?.takeIf { it.state in ACTIVE_STATES } ?: plex?.takeIf { it.state in ACTIVE_STATES } ?: own
     }
+
+    /** 1.6.5: the Plex player played on without Home Assistant, followed while the card shows. */
+    @Composable
+    private fun FollowPlexPlayer(config: CardConfig) {
+        val plexPlayer = directPlexPlayer(config)
+        DisposableEffect(plexPlayer) {
+            val stop = plexPlayer?.let { PlexPlayerWatch.current?.watch(it) }
+            onDispose { stop?.invoke() }
+        }
+    }
+
+    /** `plex_play_with: "player"` (1.6.4): the Plex player's name the card plays on, straight from the remote. */
+    private fun directPlexPlayer(config: CardConfig): String? =
+        config.string("plex_player")?.trim()?.takeIf { it.isNotEmpty() && config.string("plex_play_with") == "player" }
 
     private fun remoteOf(config: CardConfig, playerId: String) = config.string("remote_entity") ?: "remote.${playerId.substringAfter('.')}"
 

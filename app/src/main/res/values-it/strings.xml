@@ -364,4 +364,5 @@
     <string name="plex_play_refused">Home Assistant non l\'ha riprodotto: %1$s</string>
     <string name="plex_player_missing">%1$s non è tra i tuoi lettori Plex: apri Plex su di esso, con il controllo remoto consentito</string>
     <string name="plex_player_refused">%1$s non l\'ha riprodotto (%2$s)</string>
+    <string name="cast_radios_popular">Radio popolari</string>
 </resources>

@@ -364,4 +364,5 @@
     <string name="plex_play_refused">Home Assistant didn\'t play it: %1$s</string>
     <string name="plex_player_missing">%1$s isn\'t among your Plex players: open Plex on it, with remote control allowed</string>
     <string name="plex_player_refused">%1$s didn\'t play it (%2$s)</string>
+    <string name="cast_radios_popular">Popular radios</string>
 </resources>

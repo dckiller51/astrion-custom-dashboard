@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.custom.astrion.ui.icons.MdiIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,7 +60,7 @@ import kotlin.time.Duration.Companion.seconds
  * bindDefaultPowerKey().
  */
 @Composable
-fun TopStatusBar(onSwipeDown: () -> Unit) {
+fun TopStatusBar(onSwipeDown: () -> Unit, muted: Boolean = false) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val triggerPx = with(density) { 40.dp.toPx() }
@@ -99,12 +101,27 @@ fun TopStatusBar(onSwipeDown: () -> Unit) {
         ) {
             Text(time, color = LocalTheme.current.primaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
 
-            Icon(
-                imageVector = if (wifiConnected) Icons.Filled.Wifi else Icons.Filled.WifiOff,
-                contentDescription = null,
-                tint = LocalTheme.current.mutedText,
-                modifier = Modifier.size(16.dp).align(Alignment.CenterStart)
-            )
+            Row(
+                modifier = Modifier.align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (wifiConnected) Icons.Filled.Wifi else Icons.Filled.WifiOff,
+                    contentDescription = null,
+                    tint = LocalTheme.current.mutedText,
+                    modifier = Modifier.size(16.dp)
+                )
+                // 1.6.5: the volume target is muted (it used to be a popup over the page's bottom).
+                if (muted) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = MdiIcons.VolumeOff,
+                        contentDescription = null,
+                        tint = LocalTheme.current.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.align(Alignment.CenterEnd),
