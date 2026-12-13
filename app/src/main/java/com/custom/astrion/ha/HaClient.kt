@@ -86,6 +86,13 @@ class HaClient(
         private const val WS_PING_SECONDS = 30L
         private val PUBLISH_INTERVAL = 120.milliseconds
         private val RECONNECT_DELAY = 3.seconds
+
+        /**
+         * 1.6.6: Home Assistant answering 403 before any login: this address is banned
+         * (`ip_bans.yaml`, after failed logins). Retried less and less often, not every 3 s.
+         */
+        private val FORBIDDEN_DELAYS = listOf(5.seconds, 15.seconds, 60.seconds)
+        private const val HTTP_FORBIDDEN = 403
         private val RESPONSE_TIMEOUT = 8.seconds
 
         // media_player/browse_media specifically can legitimately take far
@@ -727,6 +734,18 @@ class HaClient(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (response?.code == HTTP_FORBIDDEN) {
+                    val delay = FORBIDDEN_DELAYS[forbidden.coerceAtMost(FORBIDDEN_DELAYS.size - 1)]
+                    forbidden++
+                    Log.w(
+                        TAG,
+                        "Home Assistant refuses the connection (403): this remote's address may be banned " +
+                            "(Home Assistant's ip_bans.yaml) — retrying in $delay"
+                    )
+                    _connection.value = ConnectionState.ERROR
+                    scheduleReconnect(delay)
+                    return
+                }
                 Log.e(TAG, "Socket failure", t)
                 _connection.value = ConnectionState.ERROR
                 scheduleReconnect()
@@ -750,6 +769,7 @@ class HaClient(
 
     private fun onAuthOk() {
         Log.i(TAG, "Authenticated")
+        forbidden = 0
         _connection.value = ConnectionState.CONNECTED
         stateSubscriptionId = null
         entitiesSubscriptionId = null
@@ -1040,9 +1060,9 @@ class HaClient(
      * point (each attempt wakes the radio for nothing): the client stays in
      * [ConnectionState.ERROR] and [onNetworkAvailable] reconnects the moment Wi-Fi returns.
      */
-    private fun scheduleReconnect() {
+    private fun scheduleReconnect(after: Duration = RECONNECT_DELAY) {
         scope.launch {
-            delay(RECONNECT_DELAY)
+            delay(after)
             if (_connection.value != ConnectionState.ERROR) return@launch
             if (runCatching { networkAvailable() }.getOrDefault(true)) {
                 connect()
@@ -1051,6 +1071,9 @@ class HaClient(
             }
         }
     }
+
+    /** 403 answers in a row (see [FORBIDDEN_DELAYS]); back to 0 once logged in. */
+    @Volatile private var forbidden = 0
 
     private fun toWebSocketUrl(base: String): String {
         val trimmed = base.trimEnd('/')

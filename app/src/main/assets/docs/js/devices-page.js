@@ -33,6 +33,7 @@ let skys = [];             // [{localId, name, entityId, host, kind: 'skyq' | 's
 let playnites = [];        // [{localId, name, entityId, host, mac, hasCode}] (1.6.3); a new one also carries its code until saved
 let sonos = [];            // [{uuid, name, entityId, host, model, lineIn, tv}] (1.6.3)
 let casts = [];            // [{id, name, entityId, host, port, model}] (1.6.5)
+let musicCasts = [];       // [{localId, name, entityId, host, model, zones}] (1.6.6)
 let spotifies = [];        // [{localId, name, account, paired, reachable, entityId}] (1.6.2), no token: it stays on the remote
 let hues = [];             // [{localId, name, host, paired, reachable, lights, groups, scenes}] (1.6.1), no key: it stays on the remote
 let lgTvs = [];            // [{localId, name, entityId, host, mac, paired}] (1.5.2), no key: it stays on the remote
@@ -93,6 +94,7 @@ async function loadAll() {
     playnites = Array.isArray(data.playnites) ? data.playnites : [];
     sonos = Array.isArray(data.sonos) ? data.sonos : [];
     casts = Array.isArray(data.casts) ? data.casts : [];
+    musicCasts = Array.isArray(data.musicCasts) ? data.musicCasts : [];
     showRemoteIdentity(data.remote);
   } catch (e) {
     showToast(I18N.t('web_device_unreachable'), 'error');
@@ -263,6 +265,7 @@ function renderDevicesList() {
   renderPlaynites();
   renderSonos();
   renderCasts();
+  renderMusicCasts();
   renderDirectCounts();
 
   const tileIrCount = document.getElementById('tileIrCount');
@@ -291,7 +294,7 @@ function renderDevicesList() {
 
 // The direct devices (1.4.9) live in one view, a tab per kind of device: the old views' ids
 // still open it, on their tab.
-const DIRECT_TABS = { viewAppleTv: 'tv', viewAndroidTv: 'tv', viewLgTv: 'tv', viewSky: 'tv', viewSamsung: 'tv', viewZidoo: 'players', viewPlaynite: 'players', viewDenon: 'audio', viewSpotify: 'audio', viewSonos: 'audio', viewHue: 'light' };
+const DIRECT_TABS = { viewAppleTv: 'tv', viewAndroidTv: 'tv', viewLgTv: 'tv', viewSky: 'tv', viewSamsung: 'tv', viewZidoo: 'players', viewPlaynite: 'players', viewDenon: 'audio', viewMusicCast: 'audio', viewSpotify: 'audio', viewSonos: 'audio', viewHue: 'light' };
 
 function showView(id) {
   if (DIRECT_TABS[id]) {
@@ -325,7 +328,7 @@ function showDirectTab(tab) {
 function renderDirectCounts() {
   const tv = appleTvs.length + androidTvs.length + lgTvs.length + skys.length + samsungs.length;
   const players = zidoos.length + playnites.length + casts.length;
-  const audio = denons.length + spotifies.length + sonos.length;
+  const audio = denons.length + spotifies.length + sonos.length + musicCasts.length;
   const light = hues.length;
   const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
   set('directCountTv', tv);
@@ -368,7 +371,7 @@ function haDeviceKind(dev) {
     if (/^androidtv_/.test(obj) || /^lgtv_/.test(obj) || /^samsung_/.test(obj)) return 'tv';
     if (/^playnite_/.test(obj) || /^cast_/.test(obj)) return 'player';
     if (/^zidoo_/.test(obj)) return zidooKind({ entityId: dev.entityId }) === 'audio' ? 'audio' : 'player';
-    if (/^denon_/.test(obj) || /^sonos_/.test(obj)) return 'audio';
+    if (/^denon_/.test(obj) || /^sonos_/.test(obj) || /^musiccast_/.test(obj)) return 'audio';
     return 'media';
   }
   return { light: 'light', switch: 'switch', input_boolean: 'switch', cover: 'cover', climate: 'climate', fan: 'fan',
@@ -439,6 +442,7 @@ function closeDeviceForms() {
   setDisplay('playniteForm', 'none');
   setDisplay('sonosForm', 'none');
   setDisplay('castForm', 'none');
+  setDisplay('musicCastForm', 'none');
   setDisplay('irForm', 'none');
   editingHarmonyHubId = null;
   editingExtenderId = null;
@@ -503,6 +507,8 @@ async function openDeviceForm(type) {
     openSonosForm();
   } else if (type === 'cast') {
     openCastForm();
+  } else if (type === 'musiccast') {
+    openMusicCastForm();
   } else if (type === 'spotify') {
     openSpotifyForm();
   } else if (type === 'hue') {
@@ -696,7 +702,7 @@ async function persistHaAndHubs() {
       body.append('denon_name[]', r.name || '');
       body.append('denon_entityid[]', r.entityId || '');
       body.append('denon_host[]', r.host || '');
-      body.append('denon_port[]', String(r.port || 8080));
+      body.append('denon_port[]', String(r.port === 0 ? 0 : (r.port || 8080))); // 0: HEOS only (1.6.6)
       body.append('denon_inputs[]', JSON.stringify({ names: r.inputNames || {}, hidden: r.hiddenInputs || [], zones: r.zones || 1 }));
     });
     body.set('playnite_present', '1'); // the PCs running Playnite (1.6.3); a code is sent once, then stays on the remote
@@ -730,6 +736,15 @@ async function persistHaAndHubs() {
       body.append('cast_host[]', c.host || '');
       body.append('cast_port[]', String(c.port || 8009));
       body.append('cast_model[]', c.model || '');
+    });
+    body.set('musiccast_present', '1'); // the Yamaha MusicCast devices (1.6.6)
+    musicCasts.forEach(d => {
+      body.append('musiccast_localid[]', d.localId || '');
+      body.append('musiccast_name[]', d.name || '');
+      body.append('musiccast_entityid[]', d.entityId || '');
+      body.append('musiccast_host[]', d.host || '');
+      body.append('musiccast_model[]', d.model || '');
+      body.append('musiccast_zones[]', (d.zones || ['main']).join(','));
     });
     body.set('spotify_present', '1'); // the Spotify accounts (1.6.2); their tokens stay on the remote
     spotifies.forEach(a => {

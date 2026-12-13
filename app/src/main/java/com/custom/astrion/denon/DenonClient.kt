@@ -116,7 +116,9 @@ class DenonClient(private val host: String, @Volatile var port: Int) {
 
         /**
          * The port a receiver at [host] answers on (8080, else 80) and its model: its device info
-         * or its status, whichever it has; null when neither answers on either port.
+         * or its status, whichever it has. 1.6.6: a device without that web control (a HEOS
+         * amplifier: a PMA-900HNE) whose HEOS answers: [DenonProtocol.HEOS_ONLY_PORT] and its HEOS
+         * model. Null when nothing answers.
          */
         fun check(host: String): Pair<Int, String>? {
             for (port in DenonProtocol.PORTS) {
@@ -126,7 +128,7 @@ class DenonClient(private val host: String, @Volatile var port: Int) {
                 if (model == null && status == null) continue
                 return port to (model ?: status?.name ?: "Denon / Marantz")
             }
-            return null
+            return HeosConnection.probe(host)?.let { DenonProtocol.HEOS_ONLY_PORT to (it.model ?: it.name) }
         }
     }
 }

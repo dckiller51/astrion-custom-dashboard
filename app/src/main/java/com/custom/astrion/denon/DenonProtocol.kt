@@ -22,6 +22,9 @@ import java.util.Locale
 object DenonProtocol {
     val PORTS = listOf(8080, 80)
 
+    /** 1.6.6: the "port" saved for a device with HEOS only (no web control): see [HeosOnly]. */
+    const val HEOS_ONLY_PORT = 0
+
     const val STATUS = "/goform/formMainZone_MainZoneXmlStatus.xml"
 
     /** The lighter status pages, for models with neither the full one nor AppCommand.xml. */

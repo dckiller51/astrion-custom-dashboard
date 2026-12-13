@@ -21,7 +21,10 @@ object HeosProtocol {
     const val PORT = 1255
 
     /** Favorites, the HEOS source id for the account's presets. */
-    private const val FAVORITES_SID = 1028
+    const val FAVORITES_SID = 1028
+
+    /** The players' own inputs (optical, coax, analog…), the "AUX inputs" source (1.6.6). */
+    const val INPUTS_SID = 1027
 
     fun command(path: String, vararg params: Pair<String, Any>): String {
         val query = params.joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v.toString(), "UTF-8").replace("+", "%20") }
@@ -39,6 +42,29 @@ object HeosProtocol {
     fun playMode(pid: Long) = command("player/get_play_mode", "pid" to pid)
 
     fun favorites() = command("browse/browse", "sid" to FAVORITES_SID)
+
+    // ---- a HEOS-only device (1.6.6): its volume, mute and inputs go through HEOS too ------------
+
+    fun getVolume(pid: Long) = command("player/get_volume", "pid" to pid)
+
+    fun getMute(pid: Long) = command("player/get_mute", "pid" to pid)
+
+    /** [level]: 0 to 100. */
+    fun setVolume(pid: Long, level: Int) = command("player/set_volume", "pid" to pid, "level" to level.coerceIn(0, MAX_VOLUME))
+
+    fun volumeUp(pid: Long) = command("player/volume_up", "pid" to pid, "step" to 1)
+
+    fun volumeDown(pid: Long) = command("player/volume_down", "pid" to pid, "step" to 1)
+
+    fun setMute(pid: Long, on: Boolean) = command("player/set_mute", "pid" to pid, "state" to if (on) "on" else "off")
+
+    /** The inputs' source, then (see [inputContainers]) each device's inputs. */
+    fun browse(sid: Long) = command("browse/browse", "sid" to sid)
+
+    /** Plays one of the player's own inputs ([mid]: `inputs/optical_in_1`). */
+    fun playInput(pid: Long, mid: String) = command("browse/play_input", "pid" to pid, "input" to mid)
+
+    const val MAX_VOLUME = 100
 
     fun setPlayState(pid: Long, state: String) = command("player/set_play_state", "pid" to pid, "state" to state)
 
@@ -78,6 +104,26 @@ object HeosProtocol {
 
     private fun decode(s: String) = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
 
+    /** The browse answer's source id (`sid=1028&returned=…`). */
+    fun browsedSid(m: Message): Long? = m.params["sid"]?.toLongOrNull()
+
+    /** An input of the device: its name ("Optical In 1") and media id (`inputs/optical_in_1`). */
+    data class Input(val name: String, val mid: String)
+
+    /** In the inputs' source: one container per device (`sid`, its name). */
+    fun inputContainers(m: Message): List<Pair<Long, String>> = (m.payload as? JsonArray).orEmpty().mapNotNull { el ->
+        val o = el as? JsonObject ?: return@mapNotNull null
+        val sid = (o["sid"] as? JsonPrimitive)?.longOrNull ?: o.str("sid")?.toLongOrNull() ?: return@mapNotNull null
+        sid to (o.str("name") ?: "")
+    }
+
+    /** A device's inputs: the items whose media id is an input's. */
+    fun inputs(m: Message): List<Input> = (m.payload as? JsonArray).orEmpty().mapNotNull { el ->
+        val o = el as? JsonObject ?: return@mapNotNull null
+        val mid = o.str("mid")?.takeIf { it.startsWith("inputs/") } ?: return@mapNotNull null
+        Input(o.str("name") ?: mid.substringAfter('/'), mid)
+    }
+
     /** A HEOS player (the receiver is one). */
     data class Player(val pid: Long, val name: String, val ip: String?, val model: String?)
 
@@ -101,7 +147,9 @@ object HeosProtocol {
         val album: String?,
         val image: String?,
         val station: String?,
-        val type: String?
+        val type: String?,
+        /** Its media id: `inputs/optical_in_1` on one of the player's inputs (1.6.6). */
+        val mid: String? = null
     )
 
     fun nowPlaying(m: Message): NowPlaying? {
@@ -112,7 +160,8 @@ object HeosProtocol {
             album = o.str("album"),
             image = o.str("image_url"),
             station = o.str("station"),
-            type = o.str("type")
+            type = o.str("type"),
+            mid = o.str("mid")
         )
     }
 
@@ -142,10 +191,17 @@ data class HeosState(
     /** `off`, `on_all`, `on_one`. */
     val repeat: String? = null,
     val shuffle: Boolean? = null,
-    val favorites: List<HeosProtocol.Favorite> = emptyList()
+    val favorites: List<HeosProtocol.Favorite> = emptyList(),
+    /** The player's model, volume (0–100), mute and own inputs: read for a HEOS-only device (1.6.6). */
+    val model: String? = null,
+    val volume: Int? = null,
+    val muted: Boolean? = null,
+    val inputs: List<HeosProtocol.Input> = emptyList()
 ) {
     /** Something is playing or paused on HEOS. */
-    val active: Boolean get() = connected && (playState == "play" || playState == "pause") && nowPlaying?.let {
-        it.title != null || it.station != null
-    } == true
+    val active: Boolean get() = connected &&
+        (playState == "play" || playState == "pause") &&
+        nowPlaying?.let {
+            it.title != null || it.station != null
+        } == true
 }

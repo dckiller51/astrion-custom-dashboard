@@ -108,6 +108,7 @@ import org.json.JSONObject
  *  POST /denon-check    a Denon / Marantz receiver's model and port (host), see DenonRoutes (1.5.4)
  *  POST /playnite-check a PC's Playnite (host, code): its name and MAC, see PlayniteRoutes (1.6.3)
  *  POST /cast-discover  the Google Cast devices on the network (mDNS), see CastRoutes (1.6.5)
+ *  POST /musiccast-check  a Yamaha MusicCast device's model and zones (host), see MusicCastRoutes (1.6.6)
  *  POST /sonos-discover the household's Sonos speakers ([host], else SSDP), see SonosRoutes (1.6.3)
  *  GET/POST /tmdb, POST /tmdb-test   TMDB's token and language, a test search, see TmdbRoutes (1.6.0)
  *  GET/POST /plex, POST /plex-test   the Plex server for every Plex card, a test, see PlexRoutes (1.6.0)
@@ -293,6 +294,7 @@ class ConfigServer(
 
     /** Google Cast devices (1.6.5): found on the network. */
     private val castRoutes = CastRoutes(context)
+    private val musicCastRoutes = MusicCastRoutes(context) // Yamaha MusicCast (1.6.6)
 
     /** TMDB's or the Plex server's settings changed (1.6.0): the activity starts what's-playing lookups again on them. */
     @Volatile
@@ -376,6 +378,7 @@ class ConfigServer(
             ?: playniteRoutes.serve(uri, session)
             ?: sonosRoutes.serve(uri, session)
             ?: castRoutes.serve(uri, session)
+            ?: musicCastRoutes.serve(uri, session)
             ?: tmdbRoutes.serve(uri, session)
             ?: plexRoutes.serve(uri, session)
             ?: epgRoutes.serve(uri, session)
@@ -522,7 +525,8 @@ class ConfigServer(
                     spotifyRoutes::reconcileHaDevices,
                     playniteRoutes::reconcileHaDevices,
                     sonosRoutes::reconcileHaDevices,
-                    castRoutes::reconcileHaDevices
+                    castRoutes::reconcileHaDevices,
+                    musicCastRoutes::reconcileHaDevices
                 ).fold(reconcileAppleTvHaDevices(file.readText())) { text, reconcile -> reconcile(text) }
             }
                 .getOrElse { file.readText() }
@@ -711,6 +715,7 @@ class ConfigServer(
                 put("playnites", playniteRoutes.configJson())
                 put("sonos", sonosRoutes.configJson())
                 put("casts", castRoutes.configJson())
+                put("musicCasts", musicCastRoutes.configJson())
                 put("remote", JSONObject(RemoteIdentity.json(context).toString()))
                 put(
                     "extenders",
@@ -1312,6 +1317,7 @@ class ConfigServer(
         playniteRoutes.saveRows(params)
         sonosRoutes.saveRows(params)
         castRoutes.saveRows(params)
+        musicCastRoutes.saveRows(params)
         Handler(Looper.getMainLooper()).postDelayed({ onConnectionSaved() }, 500L)
         return redirectHome(context.getString(R.string.web_config_saved_reconnecting))
     }

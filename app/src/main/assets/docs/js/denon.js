@@ -88,7 +88,7 @@ async function addDenon() {
       name,
       entityId: uniqueDenonEntityId(name),
       host,
-      port: data.port || 8080
+      port: typeof data.port === 'number' ? data.port : 8080 // 0: HEOS only (1.6.6)
     };
     denons = denons.concat(entry);
     upsertDenonHaDevice(entry);

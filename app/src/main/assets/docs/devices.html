@@ -716,6 +716,40 @@
                 </div>
             </div>
         </div>
+<div id="viewMusicCast" class="direct-block" style="margin-top:28px">
+            <h3 class="direct-block-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><circle cx="12" cy="14" r="3.5"></circle><circle cx="12" cy="7" r="1"></circle></svg><span data-i18n="web_dev_musiccast">Yamaha MusicCast</span></h3>
+            <details class="direct-about"><summary data-i18n="web_dev_direct_about">How it works</summary>
+            <div class="hint" style="margin-bottom:10px" data-i18n-html="web_dev_musiccast_hint">
+                Control a Yamaha MusicCast device directly over your network, like the MusicCast app, without Home Assistant or pairing: an AV receiver,
+                a sound bar, a speaker or a streamer. Each zone becomes a <code>media_player.musiccast_…</code> entity with its power, volume, mute,
+                inputs and sound programs (with the names given in the MusicCast app); on a network input (net radio, Spotify, AirPlay, a server…)
+                what plays (title, cover, play / pause, next, shuffle, repeat); the device's presets are listed with its inputs.
+            </div>
+            <div class="hint" style="margin-bottom:10px" data-i18n-html="web_dev_musiccast_power_hint">
+                <b>Turning it on:</b> turn on the device's <i>Network Standby</i> (MusicCast app › the device › <i>Settings</i>, or the receiver's
+                Setup › Network), so it answers while in standby.
+            </div>
+            </details>
+            <div id="musicCastList" style="margin-bottom:14px"></div>
+            <div class="btn-row">
+                <button type="button" onclick="openDeviceForm('musiccast')" data-i18n="web_dev_add_musiccast">+ Add Yamaha MusicCast device</button>
+            </div>
+
+            <div id="musicCastForm" class="section-box" style="display:none;margin-top:14px">
+                <h3 class="subsection-title" style="margin-top:0" data-i18n="web_dev_add_a_musiccast">Add a MusicCast device</h3>
+                <div class="hint" style="margin-bottom:10px" data-i18n="web_dev_musiccast_form_hint">
+                    Enter the device's IP address (MusicCast app › the device › Settings › Network, or your router's list). The remote finds its model and zones.
+                </div>
+                <label data-i18n="web_dev_zidoo_ip">IP address</label>
+                <input type="text" id="musicCastHost" placeholder="192.168.1.60" autocomplete="off">
+                <label data-i18n="web_config_harmony_name_label">Name</label>
+                <input type="text" id="musicCastName" placeholder="e.g., Living Room" data-i18n-attr="placeholder:web_card_ph_name_room">
+                <div class="btn-row" style="margin-top:10px">
+                    <button id="musicCastAddBtn" type="button" onclick="addMusicCast()" data-i18n="web_dev_sky_add_btn">Add</button>
+                    <button type="button" class="secondary" onclick="closeDeviceForms()" data-i18n="web_cancel">Cancel</button>
+                </div>
+            </div>
+        </div>
 <div id="viewSpotify" class="direct-block" style="margin-top:28px">
             <h3 class="direct-block-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M7.5 9.5c3-1 6.5-.7 9 .8M8 12.5c2.5-.7 5.3-.4 7.3.7M8.6 15.3c2-.5 4-.3 5.6.5"></path></svg><span data-i18n="web_dev_spotify">Spotify</span></h3>
             <details class="direct-about"><summary data-i18n="web_dev_direct_about">How it works</summary>
@@ -1010,6 +1044,7 @@
 <script src="js/playnite.js"></script>
 <script src="js/sonos.js"></script>
 <script src="js/cast.js"></script>
+<script src="js/musiccast.js"></script>
 <script src="js/sky.js"></script>
 <script src="js/samsung.js"></script>
 <script src="js/denon.js"></script>

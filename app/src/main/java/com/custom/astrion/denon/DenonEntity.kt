@@ -10,7 +10,9 @@ data class DenonSpec(
     val inputNames: Map<String, String> = emptyMap(),
     val hiddenInputs: Set<String> = emptySet(),
     /** 1.5.7: 1 the main zone only, 2 with zone 2, 3 with zones 2 and 3. */
-    val zones: Int = 1
+    val zones: Int = 1,
+    /** 1.6.6: a device with HEOS only (a Denon PMA-900HNE): everything goes through HEOS, see [HeosOnly]. */
+    val heosOnly: Boolean = false
 ) {
     val remoteEntityId: String get() = "remote." + entityId.substringAfter('.')
 
@@ -88,6 +90,7 @@ object DenonEntityMapper {
     private val REPEATS = mapOf("off" to "off", "on_all" to "all", "on_one" to "one")
 
     fun media(spec: DenonSpec, s: DenonState): DenonEntityData {
+        if (spec.heosOnly) return HeosOnly.media(spec, s.heos)
         val features = if (s.heos.connected) HEOS_FEATURES else FEATURES
         val a = linkedMapOf<String, Any?>("friendly_name" to spec.name, "device_class" to "receiver", "supported_features" to features)
         a["manufacturer"] = "Denon / Marantz"
@@ -120,7 +123,7 @@ object DenonEntityMapper {
     }
 
     /** What HEOS plays: title (or station), artist, album, cover, position, shuffle and repeat. */
-    private fun addHeos(a: MutableMap<String, Any?>, h: HeosState) {
+    internal fun addHeos(a: MutableMap<String, Any?>, h: HeosState) {
         val np = h.nowPlaying ?: return
         a["media_content_type"] = "music"
         a["media_title"] = np.title ?: np.station

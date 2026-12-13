@@ -47,7 +47,7 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
     /** Zone 2 / 3 entities (1.5.7): the receiver and the zone. */
     private val byZoneEntity = HashMap<String, Pair<Device, Int>>()
 
-    private fun zonesOf(spec: DenonSpec) = (2..spec.zones).toList()
+    private fun zonesOf(spec: DenonSpec) = if (spec.heosOnly) emptyList() else (2..spec.zones).toList()
 
     /** Commands waiting: a held volume key mustn't pile up behind a slow answer. */
     private val pending = AtomicInteger()
@@ -63,7 +63,16 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
         previousHandler = haClient.localServiceHandler
         haClient.localServiceHandler = { call -> handle(call) || previousHandler?.invoke(call) == true }
         for (cfg in configs) {
-            val spec = DenonSpec(cfg.localId, cfg.entityId, cfg.name, cfg.inputNames, cfg.hiddenInputs, cfg.zones)
+            val spec =
+                DenonSpec(
+                    cfg.localId,
+                    cfg.entityId,
+                    cfg.name,
+                    cfg.inputNames,
+                    cfg.hiddenInputs,
+                    cfg.zones,
+                    heosOnly = cfg.port == DenonProtocol.HEOS_ONLY_PORT
+                )
             val executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "Denon-${cfg.localId}").apply { isDaemon = true } }
             val device = Device(spec, DenonClient(cfg.host, cfg.port), executor)
             devices[spec.entityId] = device
@@ -71,13 +80,8 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
             zonesOf(spec).forEach { z -> byZoneEntity[spec.zoneEntityId(z)] = device to z }
             device.heos =
                 HeosConnection(cfg.host, onChange = { h ->
-                    runCatching {
-                        executor.execute {
-                            device.state = device.state.copy(heos = h)
-                            publish(device)
-                        }
-                    }
-                }, log = log)
+                    runCatching { executor.execute { heosChanged(device, h) } }
+                }, log = log, heosOnly = spec.heosOnly)
             publish(device)
             schedule(device, 0L)
             device.heos?.start()
@@ -118,7 +122,24 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
         byRemoteEntity.clear()
     }
 
+    /** What HEOS says; for a HEOS-only device (1.6.6), all there is: it's on while HEOS answers. */
+    private fun heosChanged(device: Device, h: HeosState) {
+        val before = device.state
+        device.state =
+            if (device.spec.heosOnly) {
+                if (h.connected != before.heos.connected) {
+                    log("[${device.spec.name}] HEOS " + if (h.connected) "connected" else "not answering")
+                }
+                before.copy(heos = h, reachable = h.connected, on = h.connected, model = h.model ?: before.model)
+            } else {
+                before.copy(heos = h)
+            }
+        publish(device)
+    }
+
     private fun schedule(device: Device, delayMs: Long) {
+        // A HEOS-only device has no web control to poll: HEOS pushes what changes.
+        if (device.spec.heosOnly) return
         val asleep = quiet && delayMs > 0
         if (stopped || asleep) return
         device.poll?.cancel(false)
@@ -173,9 +194,9 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
         val (device, commands) =
             when (call.domain) {
                 "media_player" ->
-                    devices[entityId]?.let { it to DenonServices.media(call.service, data, it.state) }
+                    devices[entityId]?.let { it to mediaService(it, call.service, data) }
                         ?: byZoneEntity[entityId]?.let { (d, z) -> d to DenonServices.zone(call.service, data, d.state, z) }
-                "remote" -> byRemoteEntity[entityId]?.let { it to DenonServices.remote(call.service, data, it.state) }
+                "remote" -> byRemoteEntity[entityId]?.let { it to remoteService(it, call.service, data) }
                 else -> null
             } ?: return false
         if (commands == null) {
@@ -187,6 +208,12 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
         // Consumed even when unsupported: Home Assistant doesn't know this entity.
         return true
     }
+
+    private fun mediaService(device: Device, service: String, data: Map<String, Any?>): List<String>? =
+        if (device.spec.heosOnly) HeosOnly.services(service, data, device.state) else DenonServices.media(service, data, device.state)
+
+    private fun remoteService(device: Device, service: String, data: Map<String, Any?>): List<String>? =
+        if (device.spec.heosOnly) HeosOnly.remote(service, data, device.state) else DenonServices.remote(service, data, device.state)
 
     private fun perform(device: Device, commands: List<String>) {
         try {
@@ -214,7 +241,7 @@ class DenonRegistry(configs: List<DenonConfig>, private val log: (String) -> Uni
                 "previous" -> HeosProtocol.previous(pid)
                 "preset" -> parts.getOrNull(1)?.toIntOrNull()?.let { HeosProtocol.playPreset(pid, it) }
                 "mode" -> if (parts.size == 3) HeosProtocol.setPlayMode(pid, parts[1], parts[2] == "on") else null
-                else -> null
+                else -> HeosOnly.line(command, pid)
             } ?: return false
         return conn.send(line)
     }
