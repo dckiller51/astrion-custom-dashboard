@@ -181,6 +181,20 @@ data class CastConfig(
 )
 
 /**
+ * One Yamaha MusicCast device added on the web page (1.6.6), by IP; no pairing: a receiver, a
+ * sound bar, a speaker, a streamer. Published as [entityId] (`media_player.musiccast_…`, its
+ * main zone) and one `media_player` per other zone in [zones] (`…_zone2`).
+ */
+data class MusicCastConfig(
+    val localId: String,
+    val name: String,
+    val entityId: String,
+    val host: String,
+    val model: String = "",
+    val zones: List<String> = listOf("main")
+)
+
+/**
  * One Denon / Marantz AV receiver added on the web page (1.5.4), by IP; no pairing. [port] is the
  * one its web API answered on (8080 on AVR-X models from 2016, else 80). Published as [entityId]
  * (`media_player.denon_…`) plus the matching `remote.denon_…`.
@@ -303,6 +317,7 @@ object RemoteSettings {
     private const val KEY_PLAYNITES = "playnites" // JSON array, see PlayniteConfig
     private const val KEY_SONOS = "sonos" // JSON array, see SonosConfig (1.6.3)
     private const val KEY_CASTS = "casts" // JSON array, see CastConfig (1.6.5)
+    private const val KEY_MUSICCASTS = "musiccasts" // JSON array, see MusicCastConfig (1.6.6)
     private const val KEY_SAMSUNGS = "samsungs" // JSON array, see SamsungConfig
     private const val KEY_DENONS = "denons" // JSON array, see DenonConfig
     private const val KEY_HUES = "hues" // JSON array, see HueConfig (1.6.1)
@@ -985,6 +1000,46 @@ object RemoteSettings {
     }
 
     private const val CAST_PORT = 8009
+
+    /** All Yamaha MusicCast devices added, in order (1.6.6). */
+    fun musicCasts(context: Context): List<MusicCastConfig> {
+        val raw = prefs(context).getString(KEY_MUSICCASTS, null) ?: return emptyList()
+        return try {
+            json.parseToJsonElement(raw).jsonArray.mapNotNull { el ->
+                val obj = el.jsonObject
+                fun str(key: String) = obj[key]?.jsonPrimitive?.content.orEmpty()
+                MusicCastConfig(
+                    localId = str("localId").ifBlank { return@mapNotNull null },
+                    name = str("name").ifBlank { "MusicCast" },
+                    entityId = str("entityId").ifBlank { return@mapNotNull null },
+                    host = str("host"),
+                    model = str("model"),
+                    zones =
+                    (obj["zones"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.ifEmpty { null }
+                        ?: listOf("main")
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveMusicCasts(context: Context, devices: List<MusicCastConfig>) {
+        val array =
+            buildJsonArray {
+                devices.forEach { d ->
+                    addJsonObject {
+                        put("localId", d.localId)
+                        put("name", d.name)
+                        put("entityId", d.entityId)
+                        put("host", d.host)
+                        put("model", d.model)
+                        put("zones", buildJsonArray { d.zones.forEach { add(it) } })
+                    }
+                }
+            }
+        prefs(context).edit(commit = true) { putString(KEY_MUSICCASTS, array.toString()) }
+    }
 
     fun saveZidoos(context: Context, zidoos: List<ZidooConfig>) {
         val array =

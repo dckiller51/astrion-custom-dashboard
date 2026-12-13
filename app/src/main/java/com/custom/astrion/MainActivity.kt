@@ -72,6 +72,8 @@ import com.custom.astrion.input.HardwareKey
 import com.custom.astrion.input.HardwareKeyRouter
 import com.custom.astrion.lgtv.LgTvRegistry
 import com.custom.astrion.lgtv.installLgTv
+import com.custom.astrion.musiccast.MusicCastRegistry
+import com.custom.astrion.musiccast.installMusicCast
 import com.custom.astrion.playnite.PlayniteRegistry
 import com.custom.astrion.playnite.installPlaynite
 import com.custom.astrion.plex.PlexPlayerWatch
@@ -478,6 +480,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var playniteRegistry: PlayniteRegistry // PCs running Playnite, direct (1.6.3)
     private lateinit var sonosRegistry: SonosRegistry // Sonos speakers, direct (1.6.3)
     private lateinit var castRegistry: CastRegistry // Google Cast devices, direct (1.6.5)
+    private lateinit var musicCastRegistry: MusicCastRegistry // Yamaha MusicCast devices, direct (1.6.6)
     private lateinit var plexPlayerWatch: PlexPlayerWatch // Plex players played on without HA, followed (1.6.5)
 
     /** Local IR blaster — used by hotkeys with irDevice+irCommand (see
@@ -619,6 +622,7 @@ class MainActivity : ComponentActivity() {
                 if (::sonosRegistry.isInitialized) sonosRegistry.setQuiet(quiet)
                 if (::castRegistry.isInitialized) castRegistry.setQuiet(quiet)
                 if (::plexPlayerWatch.isInitialized) plexPlayerWatch.setQuiet(quiet)
+                if (::musicCastRegistry.isInitialized) musicCastRegistry.setQuiet(quiet)
             }
         )
     }
@@ -799,6 +803,8 @@ class MainActivity : ComponentActivity() {
         castRegistry = installCast(this, client, log = { Log.i("Cast", it) })
         // The Plex players played on without Home Assistant (1.6.5), chained after Cast.
         plexPlayerWatch = installPlexPlayerWatch(this, client, log = { Log.i("PlexPlayer", it) })
+        // Yamaha MusicCast devices (1.6.6), chained after the Plex player follow.
+        musicCastRegistry = installMusicCast(this, client, log = { Log.i("MusicCast", it) })
         localWeather.attach(client)
         // What media players play (1.6.0), from the Plex server and/or TMDB, for every card;
         // started again when their settings change.
@@ -845,6 +851,7 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        musicCastRegistry.stop()
         plexPlayerWatch.stop()
         castRegistry.stop()
         sonosRegistry.stop()
@@ -1850,6 +1857,7 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        musicCastRegistry.stop()
         plexPlayerWatch.stop()
         castRegistry.stop()
         sonosRegistry.stop()

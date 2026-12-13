@@ -300,8 +300,9 @@ function gallerySuggestionsBase(d) {
         { type: 'source_select', opts: source }
       ];
     }
-    if (/^denon_/.test(obj)) {
-      // A Denon / Marantz receiver added in Astrion (1.5.4): power, volume, input and sound mode.
+    if (/^denon_/.test(obj) || /^musiccast_/.test(obj)) {
+      // A Denon / Marantz receiver (1.5.4) or a Yamaha MusicCast device (1.6.6) added in Astrion:
+      // power, volume, input and sound mode.
       return [
         { type: 'media_player', recommended: true, opts: { name, entity_id: e } },
         { type: 'source_select', opts: source }

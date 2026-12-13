@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.6-beta] - 2026-12-13
+
+### Added
+
+- **Denon / Marantz HEOS-only devices** (a hi-fi amplifier such as the Denon PMA-900HNE): added by IP like a receiver; when the receiver web control doesn't answer, the device is added in HEOS-only mode and driven over HEOS, as Music Assistant does: volume, mute, its own inputs (optical, coax, analog, phono…) and the HEOS favorites as sources, what plays with play/pause, next/previous, shuffle and repeat. HEOS has no power command: the device wakes when an input or a stream starts. Its `remote.denon_…` still takes the usual hotkey commands (`MVUP`, `MVDOWN`, `MUON`, `MUOFF`, `PLAY_PAUSE`…), sent over HEOS.
+- **Yamaha MusicCast, without Home Assistant (beta)** (*Devices › Direct devices › Audio › + Add Yamaha MusicCast device*): an AV receiver, a sound bar, a speaker or a streamer added by its IP address, driven over its local web API as the MusicCast app does (no pairing). Each zone becomes `media_player.musiccast_<name>` (`…_zone2` for a receiver's zone 2): power, volume, mute, inputs with the names given in the MusicCast app, sound programs; on a network input (net radio, Spotify, AirPlay, a server, USB…) what plays (title, artist, cover, progress) with play/pause, next/previous, shuffle and repeat; the device's presets listed after its inputs, a tap plays one. To turn it on from Astrion, turn on the device's *Network Standby*.
+
+### Changed
+
+- **Home Assistant refusing the remote (403)**: when Home Assistant has banned the remote's address (its `ip_bans.yaml`, after failed logins), the log now says so, and the remote retries after 5 s, 15 s, then every minute instead of every 3 seconds.
+
 ## [1.6.5-beta] - 2026-12-06
 
 ### Added
