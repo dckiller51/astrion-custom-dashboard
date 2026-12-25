@@ -819,8 +819,9 @@ function atvEsc(text) {
   return String(text == null ? '' : text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** Browses the LAN for Apple TVs (the device does the mDNS lookup) and lists them. */
-async function scanAppleTvs() {
+/** Browses the LAN for Apple TVs (the device does the mDNS lookup) and lists them; 1.6.7: with
+ * [host], asks only that address (the Apple TV by its IP, when the search finds nothing). */
+async function scanAppleTvs(host) {
   appleTvPairing = null;
   appleTvMrpPairing = null;
   document.getElementById('appleTvScanBox').style.display = '';
@@ -833,7 +834,7 @@ async function scanAppleTvs() {
   status.textContent = I18N.t('web_dev_searching_your_network');
   results.innerHTML = '';
   try {
-    const res = await fetch('/appletv-scan');
+    const res = await fetch('/appletv-scan' + (host ? '?host=' + encodeURIComponent(host) : ''));
     const data = await res.json();
     appleTvScanResults = Array.isArray(data.devices) ? data.devices : [];
   } catch (e) {
@@ -991,6 +992,12 @@ async function scanAppleTvMrp(localId) {
     const res = await fetch('/appletv-mrp-scan');
     const data = await res.json();
     appleTvMrpScanResults = Array.isArray(data.devices) ? data.devices : [];
+    // 1.6.7: nothing found: asked at the Apple TV's own address (one added by its IP).
+    const target = appleTvs.find(t => t.localId === targetId);
+    if (!appleTvMrpScanResults.length && target && target.host) {
+      const again = await (await fetch('/appletv-mrp-scan?host=' + encodeURIComponent(target.host))).json();
+      appleTvMrpScanResults = Array.isArray(again.devices) ? again.devices : [];
+    }
   } catch (e) {
     appleTvMrpScanResults = [];
     status.textContent = I18N.t('web_dev_search_failed', e);

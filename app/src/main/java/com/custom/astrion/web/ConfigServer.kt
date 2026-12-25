@@ -109,6 +109,7 @@ import org.json.JSONObject
  *  POST /playnite-check a PC's Playnite (host, code): its name and MAC, see PlayniteRoutes (1.6.3)
  *  POST /cast-discover  the Google Cast devices on the network (mDNS), see CastRoutes (1.6.5)
  *  POST /musiccast-check  a Yamaha MusicCast device's model and zones (host), see MusicCastRoutes (1.6.6)
+ *  GET/POST /jellyfin, POST /jellyfin-test, GET /jellyfin-art  the Jellyfin server, see JellyfinRoutes (1.6.7)
  *  POST /sonos-discover the household's Sonos speakers ([host], else SSDP), see SonosRoutes (1.6.3)
  *  GET/POST /tmdb, POST /tmdb-test   TMDB's token and language, a test search, see TmdbRoutes (1.6.0)
  *  GET/POST /plex, POST /plex-test   the Plex server for every Plex card, a test, see PlexRoutes (1.6.0)
@@ -295,6 +296,7 @@ class ConfigServer(
     /** Google Cast devices (1.6.5): found on the network. */
     private val castRoutes = CastRoutes(context)
     private val musicCastRoutes = MusicCastRoutes(context) // Yamaha MusicCast (1.6.6)
+    private val jellyfinRoutes = JellyfinRoutes(context) // Jellyfin (1.6.7)
 
     /** TMDB's or the Plex server's settings changed (1.6.0): the activity starts what's-playing lookups again on them. */
     @Volatile
@@ -379,6 +381,7 @@ class ConfigServer(
             ?: sonosRoutes.serve(uri, session)
             ?: castRoutes.serve(uri, session)
             ?: musicCastRoutes.serve(uri, session)
+            ?: jellyfinRoutes.serve(uri, session)
             ?: tmdbRoutes.serve(uri, session)
             ?: plexRoutes.serve(uri, session)
             ?: epgRoutes.serve(uri, session)
@@ -397,10 +400,10 @@ class ConfigServer(
             "/harmony-hubs" -> if (method == Method.GET) serveHarmonyHubs() else methodNotAllowed()
             "/devices-config" -> if (method == Method.GET) serveDevicesConfig() else methodNotAllowed()
             "/harmony-discover" -> if (method == Method.GET) serveHarmonyDiscover(session) else methodNotAllowed()
-            "/appletv-scan" -> if (method == Method.GET) serveAppleTvScan() else methodNotAllowed()
+            "/appletv-scan" -> if (method == Method.GET) serveAppleTvScan(session) else methodNotAllowed()
             "/appletv-pair-start" -> if (method == Method.POST) handleAppleTvPairStart(session) else methodNotAllowed()
             "/appletv-pair-finish" -> if (method == Method.POST) handleAppleTvPairFinish(session) else methodNotAllowed()
-            "/appletv-mrp-scan" -> if (method == Method.GET) serveAppleTvMrpScan() else methodNotAllowed()
+            "/appletv-mrp-scan" -> if (method == Method.GET) serveAppleTvMrpScan(session) else methodNotAllowed()
             "/appletv-mrp-pair-start" -> if (method == Method.POST) handleAppleTvMrpPairStart(session) else methodNotAllowed()
             "/appletv-mrp-pair-finish" -> if (method == Method.POST) handleAppleTvMrpPairFinish(session) else methodNotAllowed()
             "/camera-snapshot" -> if (method == Method.GET) serveCameraSnapshot(session) else methodNotAllowed()
@@ -526,7 +529,8 @@ class ConfigServer(
                     playniteRoutes::reconcileHaDevices,
                     sonosRoutes::reconcileHaDevices,
                     castRoutes::reconcileHaDevices,
-                    musicCastRoutes::reconcileHaDevices
+                    musicCastRoutes::reconcileHaDevices,
+                    jellyfinRoutes::reconcileHaDevices
                 ).fold(reconcileAppleTvHaDevices(file.readText())) { text, reconcile -> reconcile(text) }
             }
                 .getOrElse { file.readText() }
@@ -1496,8 +1500,13 @@ class ConfigServer(
         }
     }
 
-    private fun serveAppleTvScan(): Response {
-        val found = runCatching { appleTvRegistry?.scan() }.getOrNull().orEmpty()
+    /** 1.6.7: `?host=` asks that address only (the Apple TV by its IP, when the search finds nothing). */
+    private fun typedHost(session: IHTTPSession): String? =
+        session.parameters["host"]?.firstOrNull()?.trim()?.takeIf { Regex("^[A-Za-z0-9.:-]{1,253}$").matches(it) }
+
+    private fun serveAppleTvScan(session: IHTTPSession): Response {
+        val host = typedHost(session)
+        val found = runCatching { appleTvRegistry?.let { if (host != null) it.scanAt(host) else it.scan() } }.getOrNull().orEmpty()
         val array = JSONArray()
         found.forEach { tv ->
             array.put(
@@ -1560,8 +1569,9 @@ class ConfigServer(
         return newFixedLengthResponse(Response.Status.OK, "image/jpeg", java.io.ByteArrayInputStream(jpeg), jpeg.size.toLong())
     }
 
-    private fun serveAppleTvMrpScan(): Response {
-        val found = runCatching { appleTvRegistry?.scanMrp() }.getOrNull().orEmpty()
+    private fun serveAppleTvMrpScan(session: IHTTPSession): Response {
+        val host = typedHost(session)
+        val found = runCatching { appleTvRegistry?.let { if (host != null) it.scanMrpAt(host) else it.scanMrp() } }.getOrNull().orEmpty()
         val array = JSONArray()
         found.forEach { tv ->
             array.put(

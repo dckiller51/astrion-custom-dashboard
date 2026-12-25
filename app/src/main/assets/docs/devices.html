@@ -69,6 +69,11 @@
                     <span class="tile-name" data-i18n="web_plexdev_title">Plex server</span>
                     <span class="tile-count" id="tilePlexCount" data-i18n="web_plexdev_tile_off">Not set</span>
                 </button>
+                <button type="button" class="tile tile-plex" onclick="showView('viewJellyfinServer')">
+                    <span class="tile-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3C8 3 3 16 4.5 18.5S19.5 21 19.5 18.5 16 3 12 3z"></path><path d="M12 9c-1.5 0-4 5.5-3.4 6.8s6.2 1.3 6.8 0S13.5 9 12 9z"></path></svg></span>
+                    <span class="tile-name" data-i18n="web_jf_title">Jellyfin server</span>
+                    <span class="tile-count" id="tileJellyfinCount" data-i18n="web_plexdev_tile_off">Not set</span>
+                </button>
                 <button type="button" class="tile tile-tmdb" onclick="showView('viewTmdb')">
                     <span class="tile-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path></svg></span>
                     <span class="tile-name" data-i18n="web_tmdb_title">Films &amp; series (TMDB)</span>
@@ -369,7 +374,11 @@
                 <div id="appleTvScanBox">
                     <div id="appleTvScanStatus" class="hint" data-i18n="web_dev_searching_your_network">Searching your network…</div>
                     <div id="appleTvScanResults" style="margin-top:8px"></div>
+                    <!-- 1.6.7: by its IP address, when the search finds nothing -->
+                    <label data-i18n="web_dev_atv_ip">Or its IP address (Settings › Network on the Apple TV)</label>
+                    <input type="text" id="appleTvHost" placeholder="192.168.1.50" autocomplete="off">
                     <div class="btn-row" style="margin-top:10px">
+                        <button type="button" class="secondary" onclick="scanAppleTvs(document.getElementById('appleTvHost').value.trim())" data-i18n="web_dev_cast_find_btn">Find</button>
                         <button type="button" class="secondary" onclick="scanAppleTvs()" data-i18n="web_dev_search_again">Search again</button>
                         <button type="button" class="secondary" onclick="closeDeviceForms()" data-i18n="web_cancel">Cancel</button>
                     </div>
@@ -927,6 +936,13 @@
             <div class="section-box" id="plexServerBox"></div>
         </div>
 
+        <!-- ---- Jellyfin server (1.6.7, js/jellyfin.js) ---------------------- -->
+        <div id="viewJellyfinServer" class="category-view">
+            <button type="button" class="back-link" onclick="showView('viewHome')" data-i18n="web_dev_devices">← Devices</button>
+            <h2 class="view-title"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3C8 3 3 16 4.5 18.5S19.5 21 19.5 18.5 16 3 12 3z"></path><path d="M12 9c-1.5 0-4 5.5-3.4 6.8s6.2 1.3 6.8 0S13.5 9 12 9z"></path></svg><span data-i18n="web_jf_title">Jellyfin server</span></h2>
+            <div class="section-box" id="jellyfinServerBox"></div>
+        </div>
+
         <!-- ---- TMDB (1.6.0, js/tmdb.js) ------------------------------------- -->
         <div id="viewTmdb" class="category-view">
             <button type="button" class="back-link" onclick="showView('viewHome')" data-i18n="web_dev_devices">← Devices</button>
@@ -1036,6 +1052,7 @@
 <script src="js/tmdb.js"></script>
 <script src="js/epg.js"></script>
 <script src="js/plex.js"></script>
+<script src="js/jellyfin.js"></script>
 <script src="js/androidtv.js"></script>
 <script src="js/zidoo.js"></script>
 <script src="js/lgtv.js"></script>

@@ -366,4 +366,5 @@
     <string name="plex_player_missing">%1$s staat niet tussen je Plex-spelers: open Plex erop, met bediening op afstand toegestaan</string>
     <string name="plex_player_refused">%1$s heeft het niet afgespeeld (%2$s)</string>
     <string name="cast_radios_popular">Populaire radiozenders</string>
+    <string name="jellyfin_resume">Verder kijken</string>
 </resources>

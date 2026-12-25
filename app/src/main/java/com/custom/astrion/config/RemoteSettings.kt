@@ -181,6 +181,12 @@ data class CastConfig(
 )
 
 /**
+ * A Jellyfin client app seen on the server (1.6.7): a TV's, a box's. Its entity
+ * (`media_player.jellyfin_<name>`) stays while the app is closed (off).
+ */
+data class JellyfinClientConfig(val deviceId: String, val name: String, val entityId: String, val app: String = "")
+
+/**
  * One Yamaha MusicCast device added on the web page (1.6.6), by IP; no pairing: a receiver, a
  * sound bar, a speaker, a streamer. Published as [entityId] (`media_player.musiccast_…`, its
  * main zone) and one `media_player` per other zone in [zones] (`…_zone2`).
@@ -326,6 +332,10 @@ object RemoteSettings {
     private const val KEY_TMDB_LANGUAGE = "tmdb_language"
     private const val KEY_PLEX_HOST = "plex_host" // 1.6.0: the Plex server, for every Plex card
     private const val KEY_PLEX_TOKEN = "plex_token"
+    private const val KEY_JELLYFIN_HOST = "jellyfin_host" // 1.6.7: the Jellyfin server
+    private const val KEY_JELLYFIN_KEY = "jellyfin_key"
+    private const val KEY_JELLYFIN_USER = "jellyfin_user"
+    private const val KEY_JELLYFIN_CLIENTS = "jellyfin_clients" // JSON array, see JellyfinClientConfig
     private const val KEY_MEDIA_INFO = "media_info_source" // 1.6.0: "auto", "plex" or "tmdb", see tmdb/MediaInfoSource
     private const val KEY_EPG_URL = "epg_url" // 1.6.0: the TV guide's XMLTV source, see epg/EpgRegistry
     private const val KEY_EPG_CHANNELS = "epg_channels" // its channels kept, ids separated by "\n"
@@ -360,6 +370,58 @@ object RemoteSettings {
             putString(KEY_PLEX_HOST, host.trim().trimEnd('/'))
             if (token != null) putString(KEY_PLEX_TOKEN, token.trim())
         }
+    }
+
+    /** The Jellyfin server set on the web page (1.6.7), "http://…:8096"; empty when not set. */
+    fun jellyfinHost(context: Context): String = prefs(context).getString(KEY_JELLYFIN_HOST, "") ?: ""
+
+    /** Its API key; never sent back to the web page, nor written in dashboard.json. */
+    fun jellyfinKey(context: Context): String = prefs(context).getString(KEY_JELLYFIN_KEY, "") ?: ""
+
+    /** The user whose library is browsed (its id). */
+    fun jellyfinUser(context: Context): String = prefs(context).getString(KEY_JELLYFIN_USER, "") ?: ""
+
+    /** Saves the Jellyfin server; a null [key] keeps the one saved, an empty one removes it. */
+    fun saveJellyfin(context: Context, host: String, key: String?, user: String?) {
+        prefs(context).edit(commit = true) {
+            putString(KEY_JELLYFIN_HOST, host.trim().trimEnd('/'))
+            if (key != null) putString(KEY_JELLYFIN_KEY, key.trim())
+            if (user != null) putString(KEY_JELLYFIN_USER, user.trim())
+        }
+    }
+
+    /** The Jellyfin client apps seen (1.6.7), so their entities stay after a restart. */
+    fun jellyfinClients(context: Context): List<JellyfinClientConfig> {
+        val raw = prefs(context).getString(KEY_JELLYFIN_CLIENTS, null) ?: return emptyList()
+        return try {
+            json.parseToJsonElement(raw).jsonArray.mapNotNull { el ->
+                val obj = el.jsonObject
+                fun str(key: String) = obj[key]?.jsonPrimitive?.content.orEmpty()
+                JellyfinClientConfig(
+                    deviceId = str("deviceId").ifBlank { return@mapNotNull null },
+                    name = str("name").ifBlank { "Jellyfin" },
+                    entityId = str("entityId").ifBlank { return@mapNotNull null },
+                    app = str("app")
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveJellyfinClients(context: Context, clients: List<JellyfinClientConfig>) {
+        val array =
+            buildJsonArray {
+                clients.forEach { c ->
+                    addJsonObject {
+                        put("deviceId", c.deviceId)
+                        put("name", c.name)
+                        put("entityId", c.entityId)
+                        put("app", c.app)
+                    }
+                }
+            }
+        prefs(context).edit(commit = true) { putString(KEY_JELLYFIN_CLIENTS, array.toString()) }
     }
 
     /** Where what's playing is looked up (1.6.0): "auto" (Plex, then TMDB), "plex" or "tmdb". */
