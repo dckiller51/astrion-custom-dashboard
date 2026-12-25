@@ -70,6 +70,8 @@ import com.custom.astrion.hue.installHue
 import com.custom.astrion.input.DialogKeys
 import com.custom.astrion.input.HardwareKey
 import com.custom.astrion.input.HardwareKeyRouter
+import com.custom.astrion.jellyfin.JellyfinRegistry
+import com.custom.astrion.jellyfin.installJellyfin
 import com.custom.astrion.lgtv.LgTvRegistry
 import com.custom.astrion.lgtv.installLgTv
 import com.custom.astrion.musiccast.MusicCastRegistry
@@ -480,6 +482,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var playniteRegistry: PlayniteRegistry // PCs running Playnite, direct (1.6.3)
     private lateinit var sonosRegistry: SonosRegistry // Sonos speakers, direct (1.6.3)
     private lateinit var castRegistry: CastRegistry // Google Cast devices, direct (1.6.5)
+    private lateinit var jellyfinRegistry: JellyfinRegistry // Jellyfin client apps, direct (1.6.7)
     private lateinit var musicCastRegistry: MusicCastRegistry // Yamaha MusicCast devices, direct (1.6.6)
     private lateinit var plexPlayerWatch: PlexPlayerWatch // Plex players played on without HA, followed (1.6.5)
 
@@ -623,6 +626,7 @@ class MainActivity : ComponentActivity() {
                 if (::castRegistry.isInitialized) castRegistry.setQuiet(quiet)
                 if (::plexPlayerWatch.isInitialized) plexPlayerWatch.setQuiet(quiet)
                 if (::musicCastRegistry.isInitialized) musicCastRegistry.setQuiet(quiet)
+                if (::jellyfinRegistry.isInitialized) jellyfinRegistry.setQuiet(quiet)
             }
         )
     }
@@ -805,6 +809,8 @@ class MainActivity : ComponentActivity() {
         plexPlayerWatch = installPlexPlayerWatch(this, client, log = { Log.i("PlexPlayer", it) })
         // Yamaha MusicCast devices (1.6.6), chained after the Plex player follow.
         musicCastRegistry = installMusicCast(this, client, log = { Log.i("MusicCast", it) })
+        // Jellyfin client apps (1.6.7), chained after MusicCast.
+        jellyfinRegistry = installJellyfin(this, client, log = { Log.i("Jellyfin", it) })
         localWeather.attach(client)
         // What media players play (1.6.0), from the Plex server and/or TMDB, for every card;
         // started again when their settings change.
@@ -851,6 +857,7 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        jellyfinRegistry.stop()
         musicCastRegistry.stop()
         plexPlayerWatch.stop()
         castRegistry.stop()
@@ -1372,7 +1379,13 @@ class MainActivity : ComponentActivity() {
         val service = hk.service ?: return false
         val domain = service.substringBefore('.')
         val svc = service.substringAfter('.')
-        val data = hk.data.mapValues { JsonPlain.toJson(it.value) }
+        var data = hk.data.mapValues { JsonPlain.toJson(it.value) }
+        // 1.6.7: mute without a value (the web page's "Mute" of a media player) toggles it, from
+        // what the player says now: Home Assistant's volume_mute needs one.
+        if (service == "media_player.volume_mute" && "is_volume_muted" !in data) {
+            val muted = hk.entityId?.let { client.entities.value[it] }?.attrBoolean("is_volume_muted") == true
+            data = data + ("is_volume_muted" to JsonPrimitive(!muted))
+        }
         client.callService(ServiceCall(domain, svc, hk.entityId, data))
         maybeTriggerVolumePopup(hk)
         return true
@@ -1857,6 +1870,7 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        jellyfinRegistry.stop()
         musicCastRegistry.stop()
         plexPlayerWatch.stop()
         castRegistry.stop()

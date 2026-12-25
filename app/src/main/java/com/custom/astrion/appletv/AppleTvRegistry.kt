@@ -259,6 +259,13 @@ class AppleTvRegistry(context: Context, configs: List<AppleTvConfig>, private va
 
     fun scan(): List<DiscoveredAppleTv> = discovery.scan(AppleTvServiceKind.Companion)
 
+    /** 1.6.7: the Apple TV at a typed address (Companion), when the search finds nothing. */
+    fun scanAt(host: String): List<DiscoveredAppleTv> = discovery.scanAt(AppleTvServiceKind.Companion, host)
+
+    /** 1.6.7: step 2 at a typed address: its AirPlay (else classic MRP) service. */
+    fun scanMrpAt(host: String): List<DiscoveredAppleTv> =
+        discovery.scanAt(AppleTvServiceKind.AirPlay, host).ifEmpty { discovery.scanAt(AppleTvServiceKind.Mrp, host) }
+
     /**
      * Step 2 (optional): browses for whatever now-playing-info service this Apple TV actually
      * offers, once Companion is already paired — see [beginMrpPairing]. Tries the modern AirPlay

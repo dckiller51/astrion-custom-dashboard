@@ -137,6 +137,13 @@ function isNetworkDenon(entityId) {
   return /^media_player\.denon_/.test(entityId || '');
 }
 
+/** 1.6.7: a speaker, receiver or Cast device added in Astrion (a Yamaha MusicCast zone, a Sonos
+ * speaker, a Google Cast device): turned on when the Activity starts, off when it ends, and an
+ * input or a preset by name. */
+function isNetworkAudio(entityId) {
+  return /^media_player\.(musiccast|sonos|cast)_/.test(entityId || '');
+}
+
 /** A Samsung TV added in Astrion (1.5.3, media_player.samsung_…): turned on (its power key, or
  * Wake-on-LAN), off, and an app by name — the same as an LG TV for the wizard. */
 function isNetworkSamsung(entityId) {
@@ -184,6 +191,7 @@ function deviceRefLabel(ref) {
   if (isNetworkLgTv(ref.deviceId)) return I18N.t('web_activity_ref_lgtv', haEntityName(ref.deviceId));
   if (isNetworkSamsung(ref.deviceId)) return I18N.t('web_activity_ref_samsung', haEntityName(ref.deviceId));
   if (isNetworkDenon(ref.deviceId)) return I18N.t('web_activity_ref_denon', haEntityName(ref.deviceId));
+  if (isNetworkAudio(ref.deviceId)) return I18N.t('web_activity_ref_audio', haEntityName(ref.deviceId));
   if (isNetworkSky(ref.deviceId)) return I18N.t('web_activity_ref_sky', haEntityName(ref.deviceId));
   return `${haEntityName(ref.deviceId)} (HA — ${ref.deviceId})`;
 }
@@ -390,7 +398,8 @@ function renderWizardDevices() {
   const skys = allHa.filter(c => isNetworkSky(c.entityId));
   const samsungs = allHa.filter(c => isNetworkSamsung(c.entityId));
   const denons = allHa.filter(c => isNetworkDenon(c.entityId));
-  const haChoices = allHa.filter(c => !isNetworkTv(c.entityId) && !isNetworkSky(c.entityId) && !isNetworkDenon(c.entityId));
+  const audios = allHa.filter(c => isNetworkAudio(c.entityId));
+  const haChoices = allHa.filter(c => !isNetworkTv(c.entityId) && !isNetworkSky(c.entityId) && !isNetworkDenon(c.entityId) && !isNetworkAudio(c.entityId));
   return `
     <div class="hint">${I18N.t('web_activity_devices_hint')}</div>
 
@@ -450,6 +459,15 @@ function renderWizardDevices() {
           ${c.name}
         </label>
       `).join('') + `<div class="hint">${I18N.t('web_activity_denon_hint')}</div>`}
+
+    <h3 style="margin-top:14px">${I18N.t('web_activity_audio_heading')}</h3>
+    ${audios.length === 0 ? `<div class="hint">${I18N.t('web_activity_no_audio')}</div>` :
+      audios.map(c => `
+        <label class="inline-check">
+          <input type="checkbox" data-ha-ref="${c.entityId}" ${selectedHaIds.has(c.entityId) ? 'checked' : ''} onchange="toggleHaDeviceRef('${c.entityId}', this.checked)">
+          ${c.name}
+        </label>
+      `).join('') + `<div class="hint">${I18N.t('web_activity_audio_hint')}</div>`}
 
     <h3 style="margin-top:14px">${I18N.t('web_activity_sky_heading')}</h3>
     ${skys.length === 0 ? `<div class="hint">${I18N.t('web_activity_no_sky')}</div>` :

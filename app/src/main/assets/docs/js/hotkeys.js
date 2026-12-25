@@ -117,6 +117,47 @@ async function loadNativeAndroidTvs() {
   }
 }
 
+/**
+ * 1.6.7: the media players added in Astrion that have no remote of their own (Yamaha MusicCast
+ * zones, Sonos speakers, Google Cast devices, Jellyfin apps): a key on one calls a media_player
+ * service (volume, mute, power, play / pause, next…).
+ */
+async function loadNativeMediaPlayers() {
+  const out = [];
+  try {
+    const data = await (await fetch('/devices-config')).json();
+    (Array.isArray(data.musicCasts) ? data.musicCasts : []).forEach(d => (d.zones || ['main']).forEach(z => out.push({
+      entityId: z === 'main' ? d.entityId : d.entityId + '_' + z,
+      name: z === 'main' ? d.name : d.name + ' ' + z.charAt(0).toUpperCase() + z.slice(1),
+      kind: 'Yamaha MusicCast'
+    })));
+    (Array.isArray(data.sonos) ? data.sonos : []).forEach(d => out.push({ entityId: d.entityId, name: d.name, kind: 'Sonos' }));
+    (Array.isArray(data.casts) ? data.casts : []).forEach(d => out.push({ entityId: d.entityId, name: d.name, kind: 'Google Cast' }));
+  } catch (e) { /* none listed */ }
+  try {
+    const jf = await (await fetch('/jellyfin')).json();
+    (Array.isArray(jf.clients) ? jf.clients : []).forEach(c => out.push({ entityId: c.entityId, name: c.name, kind: 'Jellyfin' }));
+  } catch (e) { /* no Jellyfin */ }
+  return out.filter(d => d.entityId);
+}
+
+/** What a key does on such a media player: the media_player service and its label. */
+const HK_MP_COMMANDS = [
+  ['volume_up', 'web_activity_vol_up_label'], ['volume_down', 'web_activity_vol_down_label'], ['volume_mute', 'web_hwkey_mute'],
+  ['toggle', 'web_card_media_ctrl_power'], ['turn_on', 'web_hotkey_mp_on'], ['turn_off', 'web_hotkey_mp_off'],
+  ['media_play_pause', 'web_hwkey_play'], ['media_next_track', 'web_atv_cmd_next'], ['media_previous_track', 'web_atv_cmd_previous'],
+  ['media_stop', 'web_hwkey_stop']
+];
+
+/** The hotkey's media player and command, or null when it isn't one (see [loadNativeMediaPlayers]). */
+function mediaPlayerHotkeyParts(h, players) {
+  if (!h.service || !/^media_player\./.test(h.service) || h.data && Object.keys(h.data).some(k => k !== 'is_volume_muted')) return null;
+  const command = h.service.slice('media_player.'.length);
+  if (!HK_MP_COMMANDS.some(([c]) => c === command)) return null;
+  if (!(players || []).some(p => p.entityId === h.entityId) && !/^media_player\.(musiccast|sonos|cast|jellyfin)_/.test(h.entityId || '')) return null;
+  return { entityId: h.entityId, command };
+}
+
 /** Fills the TV picker with every paired Android TV, keeping [selected] even when it isn't listed. */
 async function populateHkAndroidTvSelect(selected) {
   const select = document.getElementById('hkAndroidTv');
@@ -475,7 +516,7 @@ async function onHkIrDeviceChange() {
 // ---- "Device" action (1.5.2): the device first, then what it takes ---------------------------
 
 /** The old actions a picked device stands for, by the prefix of its value. */
-const HK_DEVICE_ACTIONS = { atv: 'appleTvCommand', tv: 'androidTvCommand', ir: 'irCommand', harmony: 'harmonyCommand' };
+const HK_DEVICE_ACTIONS = { atv: 'appleTvCommand', tv: 'androidTvCommand', mp: 'mediaPlayerCommand', ir: 'irCommand', harmony: 'harmonyCommand' };
 
 /** The action the form saves: the device's for "Device", else the one picked. */
 function hkEffectiveAction() {
@@ -502,13 +543,14 @@ async function renderHkDevicePicker(container, preselect) {
     <label>${I18N.t('web_hotkey_device_label')}</label>
     <select id="hkTarget" onchange="onHkTargetChange()"><option value="">${I18N.t('media_loading')}</option></select>
     <div id="hkTargetForm"></div>`;
-  const [atvs, tvs] = await Promise.all([loadNativeAppleTvs(), loadNativeAndroidTvs()]);
+  const [atvs, tvs, mps] = await Promise.all([loadNativeAppleTvs(), loadNativeAndroidTvs(), loadNativeMediaPlayers()]);
   const select = document.getElementById('hkTarget');
   if (!select) return;
   const opt = (value, label) => `<option value="${escapeAttr(value)}">${escapeAttr(label)}</option>`;
   const group = (label, items) => items.length ? `<optgroup label="${escapeAttr(label)}">${items.join('')}</optgroup>` : '';
   const direct = atvs.map(t => opt('atv:' + t.entityId, `${t.name} · Apple TV`))
-    .concat(tvs.map(t => opt('tv:' + t.entityId, `${t.name} · ${hkTvKind(t.entityId)}`)));
+    .concat(tvs.map(t => opt('tv:' + t.entityId, `${t.name} · ${hkTvKind(t.entityId)}`)))
+    .concat(mps.map(m => opt('mp:' + m.entityId, `${m.name} · ${m.kind}`)));
   const ir = (dashboardData.irDevices || []).map(d => opt('ir:' + d.id, `${d.name || d.id} · ${I18N.t('web_hotkey_kind_ir')}`));
   select.innerHTML = `<option value="">${I18N.t('web_hotkey_device_pick')}</option>` +
     group(I18N.t('web_hotkey_group_direct'), direct) +
@@ -529,6 +571,9 @@ async function onHkTargetChange() {
   const kind = value.split(':')[0];
   const id = value.slice(kind.length + 1);
   const fixed = selectId => `<select id="${selectId}" hidden><option value="${escapeAttr(id)}" selected></option></select>`;
+  // 1.6.7: another device picked while a key is being made: its kind and key kept, not emptied.
+  const keptKind = (document.getElementById('hkAndroidTvKind') || {}).value;
+  const keptValue = (document.getElementById('hkAndroidTvValue') || {}).value;
   if (kind === 'atv') {
     box.innerHTML = fixed('hkAppleTv') + `
       <label>${I18N.t('web_hotkey_command_label')}</label>
@@ -543,7 +588,14 @@ async function onHkTargetChange() {
       <input type="text" id="hkAndroidTvValue" list="hkAndroidTvValues" style="margin-top:6px" autocomplete="off">
       <datalist id="hkAndroidTvValues"></datalist>
       <div class="hint" id="hkAndroidTvHint"></div>`;
+    if (keptKind) document.getElementById('hkAndroidTvKind').value = keptKind;
+    if (keptValue) document.getElementById('hkAndroidTvValue').value = keptValue;
     onHkAndroidTvKindChange();
+  } else if (kind === 'mp') {
+    // 1.6.7: a media player without a remote of its own: one of its services.
+    box.innerHTML = fixed('hkMediaPlayer') + `
+      <label>${I18N.t('web_hotkey_command_label')}</label>
+      <select id="hkMediaPlayerCommand">${HK_MP_COMMANDS.map(([c, label]) => `<option value="${c}">${I18N.t(label)}</option>`).join('')}</select>`;
   } else if (kind === 'ir') {
     box.innerHTML = fixed('hkIrDevice') + `
       <label>${I18N.t('web_hotkey_ir_command_label')}</label>
@@ -580,6 +632,12 @@ function describeHotkey(h) {
     const tvName = (typeof haFriendlyName === 'function' && haFriendlyName(adtv.tv)) || adtv.tv;
     const appName = adtv.kind === 'app' && typeof tvAppLabel === 'function' ? tvAppLabel(adtv.value) || adtv.value : adtv.value;
     return I18N.t(adtv.kind === 'app' ? 'web_hotkey_desc_adtv_app' : 'web_hotkey_desc_adtv_key', tvName, appName);
+  }
+  const mp = mediaPlayerHotkeyParts(h);
+  if (mp) {
+    const label = (HK_MP_COMMANDS.find(([c]) => c === mp.command) || [])[1];
+    const name = (typeof haFriendlyName === 'function' && haFriendlyName(mp.entityId)) || mp.entityId;
+    return I18N.t('web_hotkey_desc_mp', name, label ? I18N.t(label) : mp.command);
   }
   if (h.service === 'remote.send_command') {
     const cmd = h.data && h.data.command ? h.data.command : '?';
@@ -689,9 +747,11 @@ async function editHotkey(scope, listType, i) {
   document.getElementById('hkType').value = listType;
   document.getElementById('hkKey').value = hwKeyCanonical(h.key) || 'BACK';
   const adtv = androidTvHotkeyParts(h);
-  const action = h.page ? 'page' : h.openOverlay ? 'openOverlay' : h.openCurrentActivityRoom ? 'openCurrentActivity' : h.stopActivity ? 'stopActivity' : h.activity ? 'startActivity' : h.event ? 'haEvent' : adtv ? 'androidTvCommand' : h.service === 'remote.send_command' ? 'remoteCommand' : h.service === 'astrion_appletv.send_command' ? 'appleTvCommand' : h.service ? 'service' : h.harmonyCommand ? 'harmonyCommand' : h.irDevice ? 'irCommand' : 'harmonyActivity';
-  // The four device actions open in the "Device" action (1.5.2), their device picked.
+  const mp = mediaPlayerHotkeyParts(h, await loadNativeMediaPlayers());
+  const action = h.page ? 'page' : h.openOverlay ? 'openOverlay' : h.openCurrentActivityRoom ? 'openCurrentActivity' : h.stopActivity ? 'stopActivity' : h.activity ? 'startActivity' : h.event ? 'haEvent' : adtv ? 'androidTvCommand' : mp ? 'mediaPlayerCommand' : h.service === 'remote.send_command' ? 'remoteCommand' : h.service === 'astrion_appletv.send_command' ? 'appleTvCommand' : h.service ? 'service' : h.harmonyCommand ? 'harmonyCommand' : h.irDevice ? 'irCommand' : 'harmonyActivity';
+  // The device actions open in the "Device" action (1.5.2), their device picked.
   const device = action === 'appleTvCommand' ? 'atv:' + (h.entityId || '') : action === 'androidTvCommand' ? 'tv:' + adtv.tv
+    : action === 'mediaPlayerCommand' ? 'mp:' + mp.entityId
     : action === 'irCommand' ? 'ir:' + (h.irDevice || '') : action === 'harmonyCommand' ? 'harmony' : null;
   document.getElementById('hkAction').value = device ? 'device' : action;
   await updateHotkeyActionInputs(device ? { target: device } : undefined);
@@ -720,6 +780,8 @@ async function editHotkey(scope, listType, i) {
     refreshRemoteCommandDatalist();
   } else if (action === 'appleTvCommand') {
     document.getElementById('hkAppleTvCommand').value = (h.data && h.data.command) || '';
+  } else if (action === 'mediaPlayerCommand') {
+    document.getElementById('hkMediaPlayerCommand').value = mp.command;
   } else if (action === 'androidTvCommand') {
     document.getElementById('hkAndroidTvKind').value = adtv.kind;
     onHkAndroidTvKindChange();
@@ -839,6 +901,13 @@ function addHotkey() {
       hkObj.entityId = tv.replace(/^media_player\./, 'remote.');
       hkObj.data = { command: value };
     }
+  } else if (action === 'mediaPlayerCommand') {
+    const player = document.getElementById('hkMediaPlayer').value.trim();
+    const command = document.getElementById('hkMediaPlayerCommand').value;
+    if (!player || !command) { alert(I18N.t('web_hotkey_err_device')); return; }
+    hkObj.service = 'media_player.' + command;
+    hkObj.entityId = player;
+    // Mute without a value: the remote toggles it from the player's state.
   } else if (action === 'irCommand') {
     const irDevice = document.getElementById('hkIrDevice').value;
     const irCommand = document.getElementById('hkIrCommand').value.trim();

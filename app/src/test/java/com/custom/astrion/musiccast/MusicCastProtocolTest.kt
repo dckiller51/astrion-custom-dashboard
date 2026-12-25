@@ -1,5 +1,8 @@
 package com.custom.astrion.musiccast
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -57,7 +60,7 @@ class MusicCastProtocolTest {
         val f = MusicCastProtocol.features(features)!!
         assertEquals(listOf("main", "zone2"), f.zones.map { it.id })
         assertEquals(setOf("net_radio", "spotify"), f.netInputs)
-        assertEquals(listOf(MusicCastPreset(1, "FIP")), state().presets)
+        assertEquals(listOf(MusicCastPreset(1, "FIP", "net_radio")), state().presets)
         assertEquals("http://192.168.1.40/YamahaRemoteControl/AlbumART/AlbumART1.jpg", state().play?.art)
     }
 
@@ -70,7 +73,11 @@ class MusicCastProtocolTest {
         val a = MusicCastProtocol.attributes(spec, s, "main") { "t$it" }
         assertEquals("Ampli", a["friendly_name"])
         assertEquals("Net Radio", a["source"])
-        assertEquals(listOf("Freebox", "Net Radio", "spotify", "tuner", "FIP"), a["source_list"])
+        // 1.6.7: the presets are in Browse, not among the inputs.
+        assertEquals(listOf("Freebox", "Net Radio", "spotify", "tuner"), a["source_list"])
+        val first = (MusicCastProtocol.browse(spec, s, "main")!!["children"] as JsonArray)[0] as JsonObject
+        assertEquals("presets:1", (first["media_content_id"] as JsonPrimitive).content)
+        assertEquals("FIP", (first["title"] as JsonPrimitive).content)
         assertEquals(80.0 / 161, a["volume_level"])
         assertEquals("7ch Stereo", a["sound_mode"])
         assertEquals("Jazz à FIP", a["media_title"])
@@ -95,6 +102,10 @@ class MusicCastProtocolTest {
             MusicCastProtocol.service("select_source", mapOf("source" to "FIP"), s, "main")
         )
         assertEquals(
+            listOf("netusb/recallPreset?zone=main&num=2"),
+            MusicCastProtocol.service("play_media", mapOf("media_content_id" to "presets:2"), s, "main")
+        )
+        assertEquals(
             listOf("main/setSoundProgram?program=straight"),
             MusicCastProtocol.service(
                 "select_sound_mode",
@@ -105,7 +116,18 @@ class MusicCastProtocolTest {
                 "main"
             )
         )
-        assertEquals(listOf("netusb/setPlayback?playback=pause"), MusicCastProtocol.service("media_play_pause", emptyMap(), s, "main"))
+        // Net radio: a station stops rather than pauses, and next goes to the next preset.
+        assertEquals(listOf("netusb/setPlayback?playback=stop"), MusicCastProtocol.service("media_play_pause", emptyMap(), s, "main"))
+        assertEquals(listOf("netusb/recallPreset?zone=main&num=1"), MusicCastProtocol.service("media_next_track", emptyMap(), s, "main"))
+        val spotify = s.copy(
+            zones = s.zones + ("main" to s.zones.getValue("main").copy(input = "spotify")),
+            play = s.play?.copy(input = "spotify")
+        )
+        assertEquals(
+            listOf("netusb/setPlayback?playback=pause"),
+            MusicCastProtocol.service("media_play_pause", emptyMap(), spotify, "main")
+        )
+        assertEquals(listOf("netusb/setPlayback?playback=next"), MusicCastProtocol.service("media_next_track", emptyMap(), spotify, "main"))
         assertEquals(List(2) { "netusb/toggleRepeat" }, MusicCastProtocol.service("repeat_set", mapOf("repeat" to "all"), s, "main"))
         assertEquals(emptyList<String>(), MusicCastProtocol.service("shuffle_set", mapOf("shuffle" to false), s, "main"))
         assertNull(MusicCastProtocol.service("select_source", mapOf("source" to "Nowhere"), s, "main"))

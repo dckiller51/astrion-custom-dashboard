@@ -6,6 +6,8 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Log
+import com.custom.astrion.net.Mdns
+import com.custom.astrion.net.MdnsService
 import java.net.Inet4Address
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -103,8 +105,35 @@ class AppleTvDiscovery(context: Context) : AppleTvResolver {
             names.addAll(scanOnce(service, kind))
             if (burst < SCAN_BURSTS - 1) Thread.sleep(SCAN_BURST_GAP_MS)
         }
-        names.toList().mapNotNull { name -> resolveInfo(kind, name)?.let { toDiscovered(kind, it) } }
-            .filter { isAppleTv(kind, it.model) }
+        var found = names.toList().mapNotNull { name -> resolveInfo(kind, name)?.let { toDiscovered(kind, it) } }
+        Log.i(TAG, "${kind.name}: ${names.size} on the network, ${found.size} resolved")
+        // 1.6.7: Android 8 lists the Apple TV but can't always resolve it (as the Cast devices):
+        // our own mDNS question then.
+        if (found.size < names.size || names.isEmpty()) {
+            val asked = Mdns.ask(serviceOf(kind)).mapNotNull { fromMdns(kind, it) }
+            Log.i(TAG, "${kind.name} asked by mDNS: " + asked.joinToString { "${it.serviceName} [${it.model}] ${it.host}:${it.port}" })
+            found = (found + asked).distinctBy { it.serviceName }
+        }
+        found.filter { isAppleTv(kind, it.model) }
+    }
+
+    /**
+     * 1.6.7: the Apple TV at [host], asked directly (its own mDNS answer: name, model, port), for
+     * a network where the search finds nothing. Empty when nothing answers there.
+     */
+    fun scanAt(kind: AppleTvServiceKind, host: String): List<DiscoveredAppleTv> = withMulticastLock {
+        val found = Mdns.ask(serviceOf(kind), target = host).mapNotNull { fromMdns(kind, it) }.map { it.copy(host = host) }
+        val said = found.joinToString { "${it.serviceName} [${it.model}] port ${it.port}" }.ifEmpty { "no answer" }
+        Log.i(TAG, "${kind.name} at $host: $said")
+        found
+    }
+
+    private fun serviceOf(kind: AppleTvServiceKind) = kind.mdnsType.trimEnd('.') + ".local"
+
+    private fun fromMdns(kind: AppleTvServiceKind, s: MdnsService): DiscoveredAppleTv? {
+        if (s.port <= 0) return null
+        val model = s.txt[if (kind == AppleTvServiceKind.AirPlay) "model" else "rpmd"].orEmpty()
+        return DiscoveredAppleTv(kind = kind, serviceName = s.name, host = s.host, port = s.port, model = model)
     }
 
     private fun scanOnce(service: NsdManager, kind: AppleTvServiceKind): Set<String> {
@@ -139,12 +168,15 @@ class AppleTvDiscovery(context: Context) : AppleTvResolver {
     }
 
     override fun findByHost(host: String, kind: AppleTvServiceKind): AppleTvEndpoint? =
-        scan(kind).firstOrNull { it.host == host }?.let { AppleTvEndpoint(it.host, it.port) }
+        (scan(kind).firstOrNull { it.host == host } ?: scanAt(kind, host).firstOrNull { it.port > 0 })
+            ?.let { AppleTvEndpoint(it.host, it.port) }
 
     override fun resolve(serviceName: String, kind: AppleTvServiceKind, timeoutMs: Long): AppleTvEndpoint? = withMulticastLock {
-        val info = resolveInfo(kind, serviceName, timeoutMs) ?: return@withMulticastLock null
-        val found = toDiscovered(kind, info) ?: return@withMulticastLock null
-        AppleTvEndpoint(found.host, found.port)
+        val nsdFound = resolveInfo(kind, serviceName, timeoutMs)?.let { toDiscovered(kind, it) }
+        if (nsdFound != null) return@withMulticastLock AppleTvEndpoint(nsdFound.host, nsdFound.port)
+        // 1.6.7: NSD couldn't (Android 8): our own mDNS question.
+        Mdns.ask(serviceOf(kind)).mapNotNull { fromMdns(kind, it) }.firstOrNull { it.serviceName == serviceName }
+            ?.let { AppleTvEndpoint(it.host, it.port) }
     }
 
     // A device that advertises no model at all (true for the MRP service — only Companion's TXT

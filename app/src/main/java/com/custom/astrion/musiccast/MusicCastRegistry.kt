@@ -54,6 +54,7 @@ class MusicCastRegistry(configs: List<MusicCastConfig>, private val log: (String
     private val pending = AtomicInteger()
     private var client: HaClient? = null
     private var previousHandler: ((ServiceCall) -> Boolean)? = null
+    private var previousBrowse: ((String, String?, String?) -> JsonObject?)? = null
 
     @Volatile private var quiet = false
 
@@ -63,6 +64,12 @@ class MusicCastRegistry(configs: List<MusicCastConfig>, private val log: (String
         client = haClient
         previousHandler = haClient.localServiceHandler
         haClient.localServiceHandler = { call -> handle(call) || previousHandler?.invoke(call) == true }
+        // 1.6.7: the presets in the media player card's Browse.
+        previousBrowse = haClient.localBrowseMediaHandler
+        haClient.localBrowseMediaHandler = { entityId, contentId, contentType ->
+            byEntity[entityId]?.let { (device, zone) -> MusicCastProtocol.browse(device.spec, device.state, zone) }
+                ?: previousBrowse?.invoke(entityId, contentId, contentType)
+        }
         for (cfg in configs) {
             val spec = MusicCastSpec(cfg.localId, cfg.entityId, cfg.name, cfg.host)
             val executor =
@@ -88,6 +95,7 @@ class MusicCastRegistry(configs: List<MusicCastConfig>, private val log: (String
         client?.let { c ->
             byEntity.keys.forEach { c.removeLocalEntity(it) }
             c.localServiceHandler = previousHandler
+            c.localBrowseMediaHandler = previousBrowse
         }
         devices.clear()
         byEntity.clear()

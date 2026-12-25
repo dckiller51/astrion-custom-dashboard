@@ -6,8 +6,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
 
 /** One Yamaha MusicCast device added on the web page (1.6.6). */
 data class MusicCastSpec(
@@ -66,8 +68,8 @@ data class MusicCastPlay(
     val repeat: String?
 )
 
-/** A preset (`netusb/getPresetInfo`): its place (from 1) and name. */
-data class MusicCastPreset(val number: Int, val name: String)
+/** A preset (`netusb/getPresetInfo`): its place (from 1), name and input (`net_radio`…). */
+data class MusicCastPreset(val number: Int, val name: String, val input: String? = null)
 
 /** All the device last said. [reachable] false: it doesn't answer. */
 data class MusicCastState(
@@ -116,6 +118,11 @@ object MusicCastProtocol {
 
     private const val DEFAULT_MAX = 100
     private const val PRESET_PREFIX = "preset:"
+
+    /** A preset's id in Browse and `play_media`, as Home Assistant's MusicCast gives it: `presets:2`. */
+    private const val PRESETS_PREFIX = "presets:"
+    private const val PLAY_MEDIA = 512
+    private const val BROWSE_MEDIA = 131072
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -204,7 +211,8 @@ object MusicCastProtocol {
         return (o["preset_info"] as? JsonArray).orEmpty().mapIndexedNotNull { i, e ->
             val p = e as? JsonObject ?: return@mapIndexedNotNull null
             val name = p.str("text") ?: return@mapIndexedNotNull null
-            if (p.str("input") == "unknown") null else MusicCastPreset(i + 1, name)
+            val input = p.str("input")
+            if (input == "unknown") null else MusicCastPreset(i + 1, name, input)
         }
     }
 
@@ -244,12 +252,13 @@ object MusicCastProtocol {
             linkedMapOf<String, Any?>(
                 "friendly_name" to spec.nameOf(zone, s.names.zones[zone]),
                 "device_class" to "receiver",
-                "supported_features" to featuresOf(z, net),
+                "supported_features" to featuresOf(z, net, (zone == MAIN || net) && s.presets.isNotEmpty()),
                 "manufacturer" to "Yamaha"
             )
         s.model?.let { a["model"] = it }
-        val presets = if (zone == MAIN || net) s.presets else emptyList()
-        val sources = z?.inputs.orEmpty().map { inputName(s, it) } + presets.map { it.name }
+        // 1.6.7: the presets are in Browse (see [browse]), not among the inputs: a source is an
+        // input (HDMI, TV, AUX…), as a tester put it. Choosing one by name still plays it.
+        val sources = z?.inputs.orEmpty().map { inputName(s, it) }
         if (sources.isNotEmpty()) a["source_list"] = sources.distinct()
         z?.soundPrograms?.takeIf { it.isNotEmpty() }?.let { list -> a["sound_mode_list"] = list.map { programName(s, it) } }
         val st = s.zones[zone]
@@ -266,11 +275,43 @@ object MusicCastProtocol {
     /** Whether [z] has a network input (its transport, shuffle, repeat, presets). */
     private fun hasNet(s: MusicCastState, z: MusicCastZone?) = z?.inputs.orEmpty().any { it in s.features?.netInputs.orEmpty() }
 
-    private fun featuresOf(z: MusicCastZone?, net: Boolean): Int {
+    private fun featuresOf(z: MusicCastZone?, net: Boolean, presets: Boolean): Int {
         var features = FEATURES
         if (z?.soundPrograms?.isNotEmpty() == true) features = features or SELECT_SOUND_MODE
         if (net) features = features or NET_FEATURES
+        if (presets) features = features or PLAY_MEDIA or BROWSE_MEDIA
         return features
+    }
+
+    // ---- browsing (1.6.7) -----------------------------------------------------------------
+
+    /**
+     * The media player card's Browse on [zone]: the device's presets, as its own remote's preset
+     * keys, each `presets:<n>` (Home Assistant's MusicCast ids, so a button made for it works too).
+     * Null when the zone has none.
+     */
+    fun browse(spec: MusicCastSpec, s: MusicCastState, zone: String): JsonObject? {
+        if (s.presets.isEmpty() || !(zone == MAIN || hasNet(s, zoneOf(s, zone)))) return null
+        val children =
+            s.presets.map { p ->
+                buildJsonObject {
+                    put("title", p.name)
+                    put("media_class", if (p.input == NET_RADIO) "channel" else "music")
+                    put("media_content_id", PRESETS_PREFIX + p.number)
+                    put("media_content_type", "music")
+                    put("can_play", true)
+                    put("can_expand", false)
+                }
+            }
+        return buildJsonObject {
+            put("title", spec.nameOf(zone, s.names.zones[zone]))
+            put("media_class", "directory")
+            put("media_content_id", PRESETS_PREFIX.removeSuffix(":"))
+            put("media_content_type", "presets")
+            put("can_play", false)
+            put("can_expand", true)
+            put("children", JsonArray(children))
+        }
     }
 
     private fun addPlay(a: MutableMap<String, Any?>, s: MusicCastState, nowIso: (Long) -> String) {
@@ -308,7 +349,7 @@ object MusicCastProtocol {
             "volume_mute" -> listOf("$zone/setMute?enable=" + (data["is_volume_muted"] as? Boolean ?: (st?.muted != true)))
             "select_source", "play_media" -> source(data["source"] ?: data["media_content_id"], s, zone)
             "select_sound_mode" -> soundProgram(data["sound_mode"], s, zone)
-            else -> net(service, data, s)
+            else -> radio(service, s, zone) ?: net(service, data, s)
         }
     }
 
@@ -331,9 +372,8 @@ object MusicCastProtocol {
         val v = (value as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val inputs = zoneOf(s, zone)?.inputs.orEmpty()
         inputs.firstOrNull { it.equals(v, true) || inputName(s, it).equals(v, true) }?.let { return listOf("$zone/setInput?input=$it") }
-        val preset =
-            s.presets.firstOrNull { it.name.equals(v, true) }
-                ?: v.removePrefix(PRESET_PREFIX).toIntOrNull()?.takeIf { v.startsWith(PRESET_PREFIX) }?.let { n -> MusicCastPreset(n, v) }
+        val number = listOf(PRESETS_PREFIX, PRESET_PREFIX).firstOrNull { v.startsWith(it) }?.let { v.removePrefix(it).toIntOrNull() }
+        val preset = s.presets.firstOrNull { it.name.equals(v, true) } ?: number?.let { n -> MusicCastPreset(n, v) }
         return preset?.let { listOf("netusb/recallPreset?zone=$zone&num=${it.number}") }
     }
 
@@ -354,6 +394,31 @@ object MusicCastProtocol {
         )
 
     /** The network inputs' transport, shuffle and repeat (`toggleRepeat` as many times as it takes). */
+    /**
+     * 1.6.7, net radio (a YSP-2700's): a station can't pause nor skip. Pause stops it (play
+     * starts it again), next / previous go through the presets, as the device's own remote does.
+     * Null when it isn't net radio, or for another service.
+     */
+    private fun radio(service: String, s: MusicCastState, zone: String): List<String>? {
+        if (s.zones[zone]?.input != NET_RADIO && s.play?.input != NET_RADIO) return null
+        val playing = s.play?.playback == "play"
+        return when (service) {
+            "media_pause" -> listOf("netusb/setPlayback?playback=stop")
+            "media_play_pause" -> listOf("netusb/setPlayback?playback=" + if (playing) "stop" else "play")
+            "media_next_track", "media_previous_track" -> {
+                val presets = s.presets.filter { it.input == null || it.input == NET_RADIO }.ifEmpty { return emptyList() }
+                val p = s.play
+                val now = presets.indexOfFirst { it.name in setOfNotNull(p?.artist, p?.album, p?.track) }
+                val step = if (service == "media_next_track") 1 else -1
+                val next = if (now < 0) 0 else (now + step + presets.size) % presets.size
+                listOf("netusb/recallPreset?zone=$zone&num=${presets[next].number}")
+            }
+            else -> null
+        }
+    }
+
+    private const val NET_RADIO = "net_radio"
+
     private fun net(service: String, data: Map<String, Any?>, s: MusicCastState): List<String>? {
         PLAYBACK[service]?.let { return listOf("netusb/setPlayback?playback=$it") }
         val p = s.play

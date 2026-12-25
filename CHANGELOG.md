@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.7-beta] - 2026-12-25
+
+### Added
+
+- **Jellyfin, without Home Assistant (beta)** (*Devices › Jellyfin server*: its address, an API key made in Jellyfin's Dashboard › API Keys, and whose library): the remote follows the server's client apps. Each Jellyfin app that can be remote-controlled (on a TV, a box, a Fire TV…) becomes `media_player.jellyfin_<name>`: what it plays (title, series, season and episode, poster, progress) with play/pause, seek, next/previous and stop. In the media player card, **Browse** opens the Jellyfin library (*Continue watching*, then the libraries, series, seasons, episodes) and **Search** finds films, series, episodes and music; a tap plays it on that app, a series from its next episode. Read every 3 seconds while something plays, 10 otherwise, not with the screen off. An app shows up once it has been open; its entity stays (off) when it's closed.
+
+### Fixed
+
+- **Yamaha MusicCast, Sonos, Google Cast and Jellyfin in the hotkey editor**: they're now in its *Device* list, with what a key does on them (volume up / down, mute, power, play / pause, next, previous, stop). Mute without a value toggles it.
+- **Yamaha MusicCast, Sonos and Google Cast in Activities**: their own section (*Speakers, MusicCast & Cast*) in the wizard, turned on when the Activity starts and off when it ends, instead of being among the Home Assistant entities.
+- **Yamaha MusicCast presets in Browse**: the device's presets moved from the source list (kept for inputs: HDMI, TV, AUX…) to the media player card's **Browse**, as with Home Assistant; a tap plays one. A button can still play one by name (`select_source`) or by number (`play_media`, `presets:2`, Home Assistant's own ids).
+- **Yamaha MusicCast, net radio**: a station can't pause nor skip, so *Pause* now stops it (*Play* starts it again) and *Next* / *Previous* go to the next / previous net radio preset, as the device's own remote does.
+- **Apple TV not found by the search**: the add form now takes the Apple TV's **IP address** (*Settings › Network* on the Apple TV) and asks it directly, for both pairings. The search also asks the network itself when Android's own lookup finds an Apple TV but can't read its address (as for Google Cast).
+- **Hotkey editor**: picking another device while making a key no longer empties the key typed (clicking *Add* then saved nothing, and the old key stayed).
+
 ## [1.6.6-beta] - 2026-12-13
 
 ### Added
