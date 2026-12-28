@@ -26,7 +26,9 @@ import org.json.JSONObject
  *
  *  GET  /backup    the whole remote as one zip (see [BackupArchive]): connections, pairings,
  *                  name and settings, dashboard.json, icons, IR database
- *  POST /restore   puts such a zip back (field `file`), then [onRestored] restarts the app
+ *  POST /restore   puts such a zip back (field `file`), then [onRestored] restarts the app;
+ *                  1.6.8: `as=copy` for a second remote, which keeps its own identity
+ *                  ([BackupArchive.IDENTITY_KEYS]) so Home Assistant sees two remotes
  *
  * After a reflash or on a new remote, restoring brings everything back as it was.
  */
@@ -87,7 +89,14 @@ class BackupRoutes(private val context: Context, private val onRestored: () -> U
         val upload = files["file"]?.let(::File) ?: return error(Response.Status.BAD_REQUEST, "missing file")
         return try {
             val contents = BackupArchive.open(upload)
-            contents.prefs.forEach { (name, values) ->
+            val copy = session.parameters["as"]?.firstOrNull() == "copy"
+            val prefs =
+                if (copy) {
+                    BackupArchive.asCopy(contents.prefs) { name -> context.getSharedPreferences(name, Context.MODE_PRIVATE).all }
+                } else {
+                    contents.prefs
+                }
+            prefs.forEach { (name, values) ->
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).edit(commit = true) {
                     clear()
                     values.forEach { (key, value) -> putValue(key, value) }
@@ -95,7 +104,8 @@ class BackupRoutes(private val context: Context, private val onRestored: () -> U
             }
             WebPassword.reload() // the restored settings may carry another web page password
             val restored = BackupArchive.restoreFiles(upload, root)
-            Log.i(TAG, "backup restored: ${contents.prefs.keys.joinToString()} and $restored file(s); restarting")
+            val how = if (copy) "as a second remote" else "as this remote"
+            Log.i(TAG, "backup restored $how: ${contents.prefs.keys.joinToString()} and $restored file(s); restarting")
             onRestored()
             json(Response.Status.OK, JSONObject().put("ok", true).put("files", restored))
         } catch (e: BackupException) {

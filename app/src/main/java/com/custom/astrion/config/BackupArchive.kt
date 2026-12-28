@@ -42,6 +42,24 @@ object BackupArchive {
     /** The app's settings files ([android.content.SharedPreferences] names) a backup carries. */
     val PREFS_FILES = listOf("astrion_settings", "astrion_device_states")
 
+    /**
+     * 1.6.8: the settings that make a remote itself, by settings file: its id (how Home Assistant
+     * tells remotes apart), its name and its Home Assistant webhook. Restoring onto a second remote
+     * keeps that remote's own ([asCopy]); otherwise both would be one remote for Home Assistant.
+     */
+    val IDENTITY_KEYS = mapOf("astrion_settings" to setOf("remote_id", "remote_name", "ha_webhook_id"))
+
+    /**
+     * [prefs] restored onto another remote (1.6.8): everything from the backup but [IDENTITY_KEYS],
+     * which stay as [current] (this remote's settings file of that name) has them.
+     */
+    fun asCopy(prefs: Map<String, Map<String, Any>>, current: (String) -> Map<String, *>): Map<String, Map<String, Any>> =
+        prefs.mapValues { (name, values) ->
+            val keys = IDENTITY_KEYS[name] ?: return@mapValues values
+            val own = current(name)
+            values.filterKeys { it !in keys } + keys.mapNotNull { key -> own[key]?.let { key to it } }
+        }
+
     /** Folders of `astrion/` a backup leaves out. */
     private val SKIPPED_DIRS = setOf("logs")
 

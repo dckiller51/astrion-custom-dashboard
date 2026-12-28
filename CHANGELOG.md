@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.8-beta] - 2026-12-28
+
+### Added
+
+- **Astrion HA100 Pro: officially supported.** Tested on a Pro (Android 12): the same APK as the HA100, with its files in the app's own folder (`/sdcard/Android/data/com.custom.astrion/files/astrion`, see 1.6.4). To move from an HA100, download a full backup from the old remote's web page and restore it on the Pro, choosing *the same remote, or a new one replacing it*, or *a second remote* to keep both (see below).
+
+### Fixed
+
+- **Full backup restored onto a second remote**: the restore now asks what this remote is. *The same remote, or a new one replacing it* takes everything, its identity included, as before. *A second remote, used alongside the other* takes everything but the remote's id, name and Home Assistant webhook. Before, a second remote got the first one's id, so Home Assistant took it for the same remote: adding it moved the existing entry to the new address instead of adding a second one.
+- **Apple TV removed then paired again**: it gets back its entity id (`media_player.appletv_<name>`) instead of `…_2`, so cards and hotkeys keep working.
+
 ## [1.6.7-beta] - 2026-12-25
 
 ### Added

@@ -13,7 +13,7 @@
 [![Wiki](https://img.shields.io/badge/Docs-Wiki-blue?style=flat-square)](https://github.com/dckiller51/astrion-custom-dashboard/wiki)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy_me_a_coffee-F16061?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/dckiller)
 
-A standalone Android app that turns the **Sanytron Astrion HA100** remote into a dedicated smart-home and AV remote. It replaces the stock HaRemote launcher with a swipeable, full-screen dashboard, built with Kotlin and Jetpack Compose.
+A standalone Android app that turns the **Sanytron Astrion HA100** and **HA100 Pro** remotes into a dedicated smart-home and AV remote. It replaces the stock HaRemote launcher with a swipeable, full-screen dashboard, built with Kotlin and Jetpack Compose.
 
 The dashboard doesn't depend on Lovelace or the Home Assistant app. It is driven by one `dashboard.json` file that you build in your browser, and it can talk to Home Assistant, a Harmony Hub, its own IR blaster, and many devices directly: Apple TV, Android / Google TV, LG and Samsung TVs, Denon / Marantz receivers, Sky boxes, Zidoo and Eversolo players.
 
