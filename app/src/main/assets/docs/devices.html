@@ -906,6 +906,14 @@
             <label data-i18n="web_dev_choose_a_backup_file">Choose a backup file</label>
             <input type="file" id="dashboardFile" accept="application/json,.json,application/zip,.zip">
             <div class="hint" style="color:#e0a000" data-i18n="web_dev_restore_which">A full backup (.zip) replaces everything on this remote, then the app restarts. A dashboard.json replaces the pages, cards, hotkeys, Activities, theme and catalog.</div>
+            <!-- 1.6.8: a full backup onto a second remote keeps that remote's own identity -->
+            <div id="restoreAsBox" style="margin-top:10px">
+                <label data-i18n="web_dev_restore_as">For a full backup, this remote is:</label>
+                <label style="display:block;font-weight:normal"><input type="radio" name="restoreAs" value="replace" checked> <span data-i18n="web_dev_restore_as_replace">the same remote (after a reflash), or a new one replacing it</span></label>
+                <div class="hint" style="margin-left:24px" data-i18n="web_dev_restore_as_replace_hint">It takes the backup's identity too: Home Assistant carries on with it as the same remote.</div>
+                <label style="display:block;font-weight:normal"><input type="radio" name="restoreAs" value="copy"> <span data-i18n="web_dev_restore_as_copy">a second remote, used alongside the other</span></label>
+                <div class="hint" style="margin-left:24px" data-i18n="web_dev_restore_as_copy_hint">It keeps its own identity, name and Home Assistant webhook: add it to Home Assistant as a new remote.</div>
+            </div>
             <div class="btn-row" style="margin-top:10px">
                 <button id="restoreDashboardBtn" onclick="restoreDashboard()" data-i18n="web_dev_restore">Restore</button>
             </div>

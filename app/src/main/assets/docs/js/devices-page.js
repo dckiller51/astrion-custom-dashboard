@@ -964,6 +964,9 @@ async function removeAppleTv(localId) {
   if (!tv) return;
   if (!confirm(I18N.t('web_dev_confirm_remove_atv', tv.name, tv.entityId))) return;
   appleTvs = appleTvs.filter(t => t.localId !== localId);
+  // 1.6.8: its entity is free again: one added next (the same Apple TV paired again) gets the
+  // same entity id, not "<id>_2" from the states read before the removal.
+  if (haStates) delete haStates[tv.entityId];
   removeAppleTvHaDevice(localId);
   await persistHaAndHubs();
   await saveHaDevicesSilently();
@@ -1791,7 +1794,10 @@ async function restoreDashboard() {
   if (!file) { alert(I18N.t('web_dev_err_choose_backup')); return; }
   // A full backup (.zip, 1.3.9) goes to /restore and restarts the app; a dashboard.json as before.
   const full = /\.zip$/i.test(file.name);
-  if (!confirm(I18N.t(full ? 'web_dev_confirm_restore_full' : 'web_dev_confirm_restore'))) return;
+  // 1.6.8: onto a second remote, which keeps its own identity (id, name, HA webhook).
+  const copy = full && (document.querySelector('input[name="restoreAs"]:checked') || {}).value === 'copy';
+  const ask = full ? (copy ? 'web_dev_confirm_restore_copy' : 'web_dev_confirm_restore_full') : 'web_dev_confirm_restore';
+  if (!confirm(I18N.t(ask))) return;
   const btn = document.getElementById('restoreDashboardBtn');
   const originalText = btn.textContent;
   btn.textContent = I18N.t('web_dev_restoring');
@@ -1799,6 +1805,7 @@ async function restoreDashboard() {
   try {
     const form = new FormData();
     form.append('file', file, file.name);
+    if (copy) form.append('as', 'copy');
     const res = await fetch(full ? '/restore' : '/dashboard.json', { method: 'POST', body: form });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));

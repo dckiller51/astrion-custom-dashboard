@@ -25,6 +25,17 @@ class BackupArchiveTest {
         )
 
     @Test
+    fun `a second remote keeps its own identity, the rest comes from the backup`() {
+        val ids = mapOf<String, Any>("remote_id" to "astrion-old", "remote_name" to "Salon", "ha_webhook_id" to "w1")
+        val old = ids + ("ha_url" to "http://ha")
+        val backup = mapOf("astrion_settings" to old, "astrion_device_states" to mapOf<String, Any>("tv" to "on"))
+        val own = mapOf("remote_id" to "astrion-new")
+        val copied = BackupArchive.asCopy(backup) { name -> if (name == "astrion_settings") own else emptyMap<String, Any>() }
+        assertEquals(mapOf("ha_url" to "http://ha", "remote_id" to "astrion-new"), copied["astrion_settings"])
+        assertEquals(backup["astrion_device_states"], copied["astrion_device_states"])
+    }
+
+    @Test
     fun `settings keep their type both ways`() {
         assertEquals(settings, BackupArchive.prefsFromJson(BackupArchive.prefsToJson(settings)))
     }
