@@ -3,17 +3,25 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.6.9-beta] - 2026-12-29
+## [1.6.9-beta] - unreleased
 
 ### Added
 
-- **Epson projectors, without Home Assistant** (*Devices › Direct devices › TV & box › Add Epson Projector*): power, inputs, mute, native picture/image commands and eight lens memories, with power and input polling over HTTP Digest.
+- **Epson projectors, without Home Assistant** (*Devices › Direct devices › TV & box › Add Epson Projector*): power, inputs, mute, native picture/image commands and eight lens memories, with power and input polling over HTTP Digest ([Epson projector](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Epson-Projector)). Thanks to Rob Johnston (#165).
+- **Button grid: track a button as an Activity**, like a scene grid tile (*Track as Activity* in the builder: room, devices, now playing). A Harmony activity button now lights up (its active colour / border, or an accent outline) while it's its room's current Activity, shows in the Activities overlay, and is turned off by *Turn off a room's Activity* / Power.
+
+### Fixed
+
+- **Log on Android 12 (HA100 Pro)**: the first line read "Wi-Fi: not connected" on a connected remote. Android 10+ hides the Wi-Fi network id from apps without location access: the line now gives the signal, speed and band on the Pro too.
+- **Log**: the motion-wake check wrote a line every 5 seconds (a third of a log on the Pro). Now once a minute, or as soon as it sees movement.
+- **Test builds**: a stream or connection left open now logs where it was opened, instead of Android 12's bare "A resource failed to call end."
+- **Epson**: a projector offering several Digest `qop` values (`auth,auth-int`) is answered with `auth`; lens-memory, picture-preset values are checked exactly (`POPLP=01X` is refused).
 
 ## [1.6.8-beta] - 2026-12-28
 
 ### Added
 
-- **Astrion HA100 Pro: officially supported.** Tested on a Pro (Android 12): the same APK as the HA100, with its files in the app's own folder (`/sdcard/Android/data/com.custom.astrion/files/astrion`, see 1.6.4). To move from an HA100, download a full backup from the old remote's web page and restore it on the Pro, choosing *the same remote, or a new one replacing it*, or *a second remote* to keep both (see below).
+- **Astrion HA100 Pro: first tests** on a real Pro (Android 12), for official support in 1.7.0: the same APK as the HA100, with its files in the app's own folder (`/sdcard/Android/data/com.custom.astrion/files/astrion`, see 1.6.4). To move from an HA100, download a full backup from the old remote's web page and restore it on the Pro, choosing *the same remote, or a new one replacing it*, or *a second remote* to keep both (see below).
 
 ### Fixed
 

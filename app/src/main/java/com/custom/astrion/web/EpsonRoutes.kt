@@ -158,7 +158,8 @@ class EpsonRoutes(private val context: Context) {
             val lensEntityId = "select." + p.entityId.substringAfter('.') + "_lens_memory"
             wanted += "epson_${p.localId}"
             changed =
-                upsert(haDevices, byId["epson_${p.localId}"], "epson_${p.localId}", "media_player", p.entityId, p.name) || changed
+                upsert(haDevices, byId["epson_${p.localId}"], "epson_${p.localId}", "media_player", p.entityId, p.name) ||
+                changed
             wanted += "epson_${p.localId}_lens_memory"
             changed =
                 upsert(
@@ -168,7 +169,8 @@ class EpsonRoutes(private val context: Context) {
                     "select",
                     lensEntityId,
                     "${p.name} Lens Memory"
-                ) || changed
+                ) ||
+                changed
         }
         // Projectors no longer configured: their entries leave the pickers.
         for (i in haDevices.length() - 1 downTo 0) {

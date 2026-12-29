@@ -175,6 +175,7 @@ class MainActivity : ComponentActivity() {
         const val HOLD_SCREEN_INTERVAL_MS = 1000L
         const val KEEP_SCREEN_HOLD_MS = 10000L
         const val AMBIENT_WINDOW_MS = 5000L
+        const val AMBIENT_LOG_EVERY = 12
         const val WAKE_COOLDOWN_MS = 2000L
         const val RING_WAKE_MS = 10_000L
 
@@ -248,6 +249,7 @@ class MainActivity : ComponentActivity() {
     private var ambientSum = 0f
     private var ambientMaxLin = 0f
     private var ambientOverThreshold = 0
+    private var ambientQuietWindows = 0
     private var ambientWindowStart = 0L
     private var lastScreenOffMs = 0L
     private var warmupDrops = 0
@@ -410,7 +412,12 @@ class MainActivity : ComponentActivity() {
                     "min=${f2(ambientMin)} max=${f2(ambientMax)} " +
                     "mean=${f2(ambientSum / ambientSamples)} " +
                     "maxLin=${f2(ambientMaxLin)} over=$ambientOverThreshold"
-            Log.i(MOTION_TAG, summary)
+            // 1.6.8: once a minute while nothing moves (it was every 5 s, a third of a log).
+            ambientQuietWindows++
+            if (ambientOverThreshold > 0 || ambientQuietWindows >= AMBIENT_LOG_EVERY) {
+                Log.i(MOTION_TAG, summary)
+                ambientQuietWindows = 0
+            }
             ambientSamples = 0
             ambientMin = Float.MAX_VALUE
             ambientMax = 0f
