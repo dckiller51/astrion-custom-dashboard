@@ -298,7 +298,9 @@ function tvRemoteFormHtml() {
     (typeof lgTvCommandOptions === 'function' ? lgTvCommandOptions('') : '') +
     (typeof skyCommandOptions === 'function' ? skyCommandOptions('') : '') +
     (typeof samsungCommandOptions === 'function' ? samsungCommandOptions('') : '') +
-    (typeof denonCommandOptions === 'function' ? denonCommandOptions('') : '');
+    (typeof denonCommandOptions === 'function' ? denonCommandOptions('') : '') +
+    // An Epson projector's own commands too: power, inputs, lens memories, picture modes…
+    (typeof epsonCommandOptions === 'function' ? epsonCommandOptions('') : '');
   return `
     <label>${I18N.t('web_card_name')}</label><input type="text" id="optName" placeholder="${I18N.t('web_card_ph_tv_name')}">
     <label>${I18N.t('web_card_remote_entity_id')}</label><input type="text" id="optRemoteEntity" list="tvRemoteEntities" placeholder="${I18N.t('web_card_ph_remote')}" onchange="onTvEntityChange()">

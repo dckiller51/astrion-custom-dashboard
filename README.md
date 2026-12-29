@@ -15,7 +15,7 @@
 
 A standalone Android app that turns the **Sanytron Astrion HA100** and **HA100 Pro** remotes into a dedicated smart-home and AV remote. It replaces the stock HaRemote launcher with a swipeable, full-screen dashboard, built with Kotlin and Jetpack Compose.
 
-The dashboard doesn't depend on Lovelace or the Home Assistant app. It is driven by one `dashboard.json` file that you build in your browser, and it can talk to Home Assistant, a Harmony Hub, its own IR blaster, and many devices directly: Apple TV, Android / Google TV, LG and Samsung TVs, Denon / Marantz receivers, Sky boxes, Zidoo and Eversolo players.
+The dashboard doesn't depend on Lovelace or the Home Assistant app. It is driven by one `dashboard.json` file that you build in your browser, and it can talk to Home Assistant, a Harmony Hub, its own IR blaster, and many devices directly: Apple TV, Android / Google TV, LG and Samsung TVs, Denon / Marantz receivers, Epson projectors, Sky boxes, Zidoo and Eversolo players.
 
 📖 **Documentation lives in the [Wiki](https://github.com/dckiller51/astrion-custom-dashboard/wiki)**. This page is the overview.
 
@@ -37,6 +37,7 @@ The dashboard doesn't depend on Lovelace or the Home Assistant app. It is driven
   - **Android TV / Google TV paired directly** (NVIDIA SHIELD, Chromecast with Google TV, Xiaomi Mi Box, Sony, Philips…): remote, power, app launching, volume, without Home Assistant or ADB. With the small **Astrion TV Helper** app installed on the TV: title, cover and progress of what's playing, any app opens, and boxes that sleep too deeply for their remote's network (Xiaomi Mi Box S) are woken and their picture turned on, through Wake-on-LAN and the helper ([Android TV](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Android-TV)).
   - **LG TVs (webOS) paired directly**: remote, power (Wake-on-LAN), inputs, apps, volume, without Home Assistant ([LG TV](https://github.com/dckiller51/astrion-custom-dashboard/wiki/LG-TV));
   - **Denon and Marantz AV receivers** added by IP: power, volume, inputs, sound modes, HEOS playback, and zones 2 and 3 as players of their own, without Home Assistant ([Denon / Marantz](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Denon-Marantz));
+  - **Epson projectors** added by IP: power, HDMI/PC/LAN inputs, mute, picture and image commands, and eight lens memories, without Home Assistant;
   - **Samsung TVs (Tizen) allowed once on the TV**: remote, power (Wake-on-LAN), apps, volume, without Home Assistant ([Samsung TV](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Samsung-TV));
   - **Sky Q and Sky+ HD boxes** added by IP: remote keys, and for a Sky Q its standby, channel, programme on now and next (with its synopsis, picture and channel logo, for the info card), without Home Assistant ([Sky](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Sky));
   - **Zidoo media players and Eversolo streamers added by IP** (Z9X, Z10, Z20, UHD…, DMP-A6, DMP-A8…): remote keys, apps, power (Wake-on-LAN), what its own video or music player plays and its library, without Home Assistant ([Zidoo & Eversolo](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Zidoo-and-Eversolo)).
@@ -76,7 +77,7 @@ The dashboard doesn't depend on Lovelace or the Home Assistant app. It is driven
 | [`button_grid`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-ButtonGrid) | Grid of action buttons | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [`scene_grid`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-SceneGrid) | Grid of scenes, shortcuts and Activities | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [`tv_remote`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-Remote) | TV / box remote: D-pad, apps, now playing (classic or full) | ✅ | | | | ✅ |
-| [`media_remote`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-MediaRemote) | One remote for any player (Zidoo, Eversolo, Android / Google TV, Apple TV, Samsung, LG, Denon…), laid out like a physical remote, with a player view (big cover, transport, volume) and music search | ✅ | | | ✅ | ✅ |
+| [`media_remote`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-MediaRemote) | One remote for any player (Zidoo, Eversolo, Android / Google TV, Apple TV, Samsung, LG, Denon, Epson…), laid out like a physical remote, with a player view (big cover, transport, volume) and music search | ✅ | | | ✅ | ✅ |
 | [`info`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-Info) | Images and text from any entity, as live templates: a film's poster, cast and synopsis, the TV guide, a printer's progress… | ✅ | | | ✅ | ✅ |
 | [`apple_tv_remote`](https://github.com/dckiller51/astrion-custom-dashboard/wiki/Card-Remote) | Apple TV remote: classic, compact or full | | ✅ | | ✅ | |
 

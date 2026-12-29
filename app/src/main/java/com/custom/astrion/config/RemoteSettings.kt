@@ -219,6 +219,17 @@ data class DenonConfig(
     val zones: Int = 1
 )
 
+/** One Epson projector added by IP, using its ESC/VP21 commands over HTTP Digest. */
+data class EpsonConfig(
+    val localId: String,
+    val name: String,
+    val entityId: String,
+    val host: String,
+    val port: Int = 80,
+    val username: String = "EPSONWEB",
+    val password: String = ""
+)
+
 /**
  * One Samsung Tizen TV added on the web page (1.5.3), allowed once (the TV's prompt). Published as
  * [entityId] (`media_player.samsung_…`) plus the matching `remote.samsung_…`. [token] and [pin]
@@ -326,6 +337,7 @@ object RemoteSettings {
     private const val KEY_MUSICCASTS = "musiccasts" // JSON array, see MusicCastConfig (1.6.6)
     private const val KEY_SAMSUNGS = "samsungs" // JSON array, see SamsungConfig
     private const val KEY_DENONS = "denons" // JSON array, see DenonConfig
+    private const val KEY_EPSONS = "epsons" // JSON array, see EpsonConfig
     private const val KEY_HUES = "hues" // JSON array, see HueConfig (1.6.1)
     private const val KEY_SPOTIFY = "spotify" // JSON array, see SpotifyConfig (1.6.2)
     private const val KEY_TMDB_TOKEN = "tmdb_token" // 1.6.0, see tmdb/TmdbRegistry
@@ -851,6 +863,48 @@ object RemoteSettings {
                 }
             }
         prefs(context).edit(commit = true) { putString(KEY_DENONS, array.toString()) }
+    }
+
+    /** All Epson projectors, in the order they were added. */
+    fun epsons(context: Context): List<EpsonConfig> {
+        val raw = prefs(context).getString(KEY_EPSONS, null) ?: return emptyList()
+        return try {
+            json.parseToJsonElement(raw).jsonArray.mapNotNull { el ->
+                val obj = el.jsonObject
+                fun str(key: String) = obj[key]?.jsonPrimitive?.content.orEmpty()
+                val localId = str("localId").ifBlank { return@mapNotNull null }
+                val entityId = str("entityId").ifBlank { return@mapNotNull null }
+                EpsonConfig(
+                    localId,
+                    str("name").ifBlank { "Epson Projector" },
+                    entityId,
+                    str("host"),
+                    str("port").toIntOrNull()?.coerceIn(1, 65535) ?: 80,
+                    str("username").ifBlank { "EPSONWEB" },
+                    str("password")
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveEpsons(context: Context, projectors: List<EpsonConfig>) {
+        val array =
+            buildJsonArray {
+                projectors.forEach { p ->
+                    addJsonObject {
+                        put("localId", p.localId)
+                        put("name", p.name)
+                        put("entityId", p.entityId)
+                        put("host", p.host)
+                        put("port", p.port.toString())
+                        put("username", p.username)
+                        put("password", p.password)
+                    }
+                }
+            }
+        prefs(context).edit(commit = true) { putString(KEY_EPSONS, array.toString()) }
     }
 
     private const val DEFAULT_DENON_PORT = 8080

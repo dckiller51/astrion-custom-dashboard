@@ -91,10 +91,10 @@ const ATV_ALL_COMMANDS = [
 function androidTvHotkeyParts(h) {
   // A Zidoo / Eversolo added in Astrion too (1.4.9): its remote.zidoo_… / media_player.zidoo_…
   // take the same Android key names and its apps by name.
-  if (h.service === 'remote.send_command' && /^remote\.(androidtv|zidoo|lgtv|sky|samsung|denon)_/.test(h.entityId || '')) {
+  if (h.service === 'remote.send_command' && /^remote\.(androidtv|zidoo|lgtv|sky|samsung|denon|epson)_/.test(h.entityId || '')) {
     return { tv: h.entityId.replace(/^remote\./, 'media_player.'), kind: 'key', value: (h.data && h.data.command) || '' };
   }
-  if (h.service === 'media_player.select_source' && /^media_player\.(androidtv|zidoo|lgtv|sky|samsung|denon)_/.test(h.entityId || '')) {
+  if (h.service === 'media_player.select_source' && /^media_player\.(androidtv|zidoo|lgtv|sky|samsung|denon|epson)_/.test(h.entityId || '')) {
     return { tv: h.entityId, kind: 'app', value: (h.data && h.data.source) || '' };
   }
   return null;
@@ -111,7 +111,8 @@ async function loadNativeAndroidTvs() {
     // And the Sky boxes (1.5.3): the same Android key names and Sky's own, a channel by name or number.
     return [...(Array.isArray(data.androidTvs) ? data.androidTvs : []), ...(Array.isArray(data.zidoos) ? data.zidoos : []),
       ...(Array.isArray(data.lgtvs) ? data.lgtvs : []), ...(Array.isArray(data.skys) ? data.skys : []),
-      ...(Array.isArray(data.samsungs) ? data.samsungs : []), ...(Array.isArray(data.denons) ? data.denons : [])];
+      ...(Array.isArray(data.samsungs) ? data.samsungs : []), ...(Array.isArray(data.denons) ? data.denons : []),
+      ...(Array.isArray(data.epsons) ? data.epsons : [])];
   } catch (e) {
     return [];
   }
@@ -233,6 +234,27 @@ function denonCommandOptions(entityId) {
   return DENON_COMMANDS.map(([cmd, label]) => `<option value="${escapeAttr(cmd)}" label="${escapeAttr('Denon · ' + I18N.t(label))}"></option>`).join('');
 }
 
+// An Epson projector's own commands, sent as they are to the remote.epson_… of a projector added
+// in Astrion. Power off (KEY=6C) is sent twice by the registry; lens memories are POPLP=01..08.
+const EPSON_COMMANDS = [
+  ['IMPWR=ON', 'web_eps_power_on'], ['KEY=6C', 'web_eps_power_off'],
+  ['KEY=4D', 'web_samsung_hdmi1'], ['KEY=40', 'web_samsung_hdmi2'], ['KEY=44', 'web_eps_pc'],
+  ['SOURCE=53', 'web_eps_lan'], ['KEY=3E', 'web_hwkey_mute'],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => [`POPLP=0${n}`, 'web_eps_lens_recall', n]),
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => [`PUSHLP=0${n}`, 'web_eps_lens_save', n]),
+  ['CMODE=06', 'web_eps_mode_dynamic'], ['CMODE=0C', 'web_eps_mode_bright_cinema'], ['CMODE=07', 'web_eps_mode_natural'],
+  ['CMODE=15', 'web_eps_mode_cinema'], ['CMODE=20', 'web_eps_mode_bw_cinema'], ['CMODE=22', 'web_eps_mode_digital_cinema'],
+  ...[0, 1, 2, 3, 4, 5].map(n => [`IMGPRESET=0${n}`, 'web_eps_imgpreset', n]),
+  ['LUMINANCE=00', 'web_eps_lum_high'], ['LUMINANCE=01', 'web_eps_lum_eco'], ['LUMINANCE=02', 'web_eps_lum_medium'],
+  ['IRIS=00', 'web_eps_iris_off'], ['IRIS=01', 'web_eps_iris_normal'], ['IRIS=02', 'web_eps_iris_high']
+];
+
+/** The projector's commands as <option>s (value: the command, label: what it does); '' for any other entity. */
+function epsonCommandOptions(entityId) {
+  if (entityId && !/\.epson_/i.test(entityId)) return '';
+  return EPSON_COMMANDS.map(([cmd, label, arg]) => `<option value="${escapeAttr(cmd)}" label="${escapeAttr('Epson · ' + I18N.t(label, arg))}"></option>`).join('');
+}
+
 // A Samsung TV's sources and the apps it opens by name (1.5.3), for the hotkeys' app field when the
 // page doesn't know its list: as SamsungEntityMapper.SOURCES and SamsungProtocol.KNOWN_APPS.
 const SAMSUNG_SOURCES = ['TV', 'HDMI', 'Netflix', 'YouTube', 'Prime Video', 'Disney+', 'Apple TV', 'Max', 'Paramount+', 'Plex',
@@ -282,20 +304,23 @@ function onHkAndroidTvKindChange() {
   if (/\.samsung_/.test(tv) && own.length <= 2) {
     own = [...new Set([...own.map(([n]) => n), ...SAMSUNG_SOURCES])].map(n => [n, n]);
   }
-  const apps = /^media_player\.(zidoo|lgtv|sky|samsung|denon)_/.test(tv) ? own : [...own, ...known.filter(([n]) => !own.some(([o]) => o === n))];
+  const apps = /^media_player\.(zidoo|lgtv|sky|samsung|denon|epson)_/.test(tv) ? own : [...own, ...known.filter(([n]) => !own.some(([o]) => o === n))];
   list.innerHTML = kind === 'app'
     ? apps.map(([n, p]) => `<option value="${escapeAttr(p)}">${escapeAttr(n)}</option>`).join('')
     : ANDROID_TV_COMMANDS.map(c => `<option value="${c}">`).join('') + (/zidoo|eversolo/i.test(tv) ? eversoloCommandOptions(tv) : '') +
       (/lgtv/i.test(tv) ? lgTvCommandOptions(tv) : '') + (/\.sky_/.test(tv) ? skyCommandOptions(tv) : '') +
-      (/\.samsung_/.test(tv) ? samsungCommandOptions(tv) : '') + (/\.denon_/.test(tv) ? denonCommandOptions(tv) : '');
+      (/\.samsung_/.test(tv) ? samsungCommandOptions(tv) : '') + (/\.denon_/.test(tv) ? denonCommandOptions(tv) : '') +
+      (/\.epson_/.test(tv) ? epsonCommandOptions(tv) : '');
   // A Sky box (1.5.3): a channel, by its number or name, instead of an app.
   const sky = /\.sky_/.test(tv);
   const denon = /\.denon_/.test(tv);
-  input.placeholder = kind === 'app' ? (sky ? '101' : denon ? 'GAME' : /\.(samsung|lgtv)_/.test(tv) ? 'Netflix' : 'com.canal.android.canal') : (denon ? 'MVUP' : 'CHANNEL_UP');
+  const epson = /\.epson_/.test(tv);
+  input.placeholder = kind === 'app' ? (sky ? '101' : denon ? 'GAME' : epson ? 'HDMI 1' : /\.(samsung|lgtv)_/.test(tv) ? 'Netflix' : 'com.canal.android.canal') : (denon ? 'MVUP' : epson ? 'IMPWR=ON' : 'CHANNEL_UP');
   // An LG TV (1.5.2) takes its own button names too, and an input as well as an app.
   const lg = /lgtv_/.test(tv);
   const samsung = /\.samsung_/.test(tv);
-  const hint = denon ? (kind === 'app' ? 'web_hotkey_denon_app_hint' : 'web_hotkey_denon_key_hint')
+  const hint = epson ? (kind === 'app' ? 'web_hotkey_epson_app_hint' : 'web_hotkey_epson_key_hint')
+    : denon ? (kind === 'app' ? 'web_hotkey_denon_app_hint' : 'web_hotkey_denon_key_hint')
     : sky ? (kind === 'app' ? 'web_hotkey_sky_app_hint' : 'web_hotkey_sky_key_hint')
     : samsung ? (kind === 'app' ? 'web_hotkey_samsung_app_hint' : 'web_hotkey_samsung_key_hint')
     : kind === 'app' ? (lg ? 'web_hotkey_lgtv_app_hint' : 'web_hotkey_adtv_app_hint') : (lg ? 'web_hotkey_lgtv_key_hint' : 'web_hotkey_adtv_key_hint');
@@ -343,7 +368,8 @@ function refreshRemoteCommandDatalist() {
   const suggestions = remoteCommandSuggestions(entityId) || [];
   dl.innerHTML = suggestions.map((c) => `<option value="${c}">`).join('') + (/zidoo|eversolo/i.test(entityId) ? eversoloCommandOptions(entityId) : '') +
     (/lgtv/i.test(entityId) ? lgTvCommandOptions(entityId) : '') + (/\.sky_/.test(entityId) ? skyCommandOptions(entityId) : '') +
-    (/\.samsung_/.test(entityId) ? samsungCommandOptions(entityId) : '') + (/\.denon_/.test(entityId) ? denonCommandOptions(entityId) : '');
+    (/\.samsung_/.test(entityId) ? samsungCommandOptions(entityId) : '') + (/\.denon_/.test(entityId) ? denonCommandOptions(entityId) : '') +
+    (/\.epson_/.test(entityId) ? epsonCommandOptions(entityId) : '');
 }
 
 // Selecting "Settings" or "Active Activities" here is a shortcut, not a
@@ -532,6 +558,7 @@ function hkTvKind(entityId) {
   if (/^media_player\.sky_/.test(entityId)) return 'Sky';
   if (/^media_player\.samsung_/.test(entityId)) return I18N.t('web_hotkey_kind_samsung');
   if (/^media_player\.denon_/.test(entityId)) return 'Denon / Marantz';
+  if (/^media_player\.epson_/.test(entityId)) return I18N.t('web_hotkey_kind_epson');
   if (/^media_player\.androidtv_/.test(entityId)) return 'Android TV';
   const a = (typeof haStates !== 'undefined' && haStates && haStates[entityId] && haStates[entityId].attributes) || {};
   return a.manufacturer === 'Eversolo' ? 'Eversolo' : 'Zidoo';
@@ -583,7 +610,7 @@ async function onHkTargetChange() {
       <label>${I18N.t('web_hotkey_adtv_kind')}</label>
       <select id="hkAndroidTvKind" onchange="onHkAndroidTvKindChange()">
         <option value="key">${I18N.t('web_hotkey_adtv_kind_key')}</option>
-        <option value="app">${I18N.t(/lgtv_/.test(id) ? 'web_hotkey_kind_app_or_input' : /\.sky_/.test(id) ? 'web_hotkey_kind_channel' : /\.denon_/.test(id) ? 'web_hotkey_kind_input' : 'web_hotkey_adtv_kind_app')}</option>
+        <option value="app">${I18N.t(/lgtv_/.test(id) ? 'web_hotkey_kind_app_or_input' : /\.sky_/.test(id) ? 'web_hotkey_kind_channel' : /\.epson_/.test(id) ? 'web_hotkey_kind_input' : /\.denon_/.test(id) ? 'web_hotkey_kind_input' : 'web_hotkey_adtv_kind_app')}</option>
       </select>
       <input type="text" id="hkAndroidTvValue" list="hkAndroidTvValues" style="margin-top:6px" autocomplete="off">
       <datalist id="hkAndroidTvValues"></datalist>

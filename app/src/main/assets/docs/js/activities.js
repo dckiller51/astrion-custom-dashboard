@@ -137,6 +137,12 @@ function isNetworkDenon(entityId) {
   return /^media_player\.denon_/.test(entityId || '');
 }
 
+/** An Epson projector added in Astrion (media_player.epson_…): on (IMPWR=ON), off (KEY=6C, twice)
+ * and an input by name (HDMI 1, PC, LAN). */
+function isNetworkEpson(entityId) {
+  return /^media_player\.epson_/.test(entityId || '');
+}
+
 /** 1.6.7: a speaker, receiver or Cast device added in Astrion (a Yamaha MusicCast zone, a Sonos
  * speaker, a Google Cast device): turned on when the Activity starts, off when it ends, and an
  * input or a preset by name. */
@@ -191,6 +197,7 @@ function deviceRefLabel(ref) {
   if (isNetworkLgTv(ref.deviceId)) return I18N.t('web_activity_ref_lgtv', haEntityName(ref.deviceId));
   if (isNetworkSamsung(ref.deviceId)) return I18N.t('web_activity_ref_samsung', haEntityName(ref.deviceId));
   if (isNetworkDenon(ref.deviceId)) return I18N.t('web_activity_ref_denon', haEntityName(ref.deviceId));
+  if (isNetworkEpson(ref.deviceId)) return I18N.t('web_activity_ref_epson', haEntityName(ref.deviceId));
   if (isNetworkAudio(ref.deviceId)) return I18N.t('web_activity_ref_audio', haEntityName(ref.deviceId));
   if (isNetworkSky(ref.deviceId)) return I18N.t('web_activity_ref_sky', haEntityName(ref.deviceId));
   return `${haEntityName(ref.deviceId)} (HA — ${ref.deviceId})`;
@@ -398,8 +405,9 @@ function renderWizardDevices() {
   const skys = allHa.filter(c => isNetworkSky(c.entityId));
   const samsungs = allHa.filter(c => isNetworkSamsung(c.entityId));
   const denons = allHa.filter(c => isNetworkDenon(c.entityId));
+  const epsons = allHa.filter(c => isNetworkEpson(c.entityId));
   const audios = allHa.filter(c => isNetworkAudio(c.entityId));
-  const haChoices = allHa.filter(c => !isNetworkTv(c.entityId) && !isNetworkSky(c.entityId) && !isNetworkDenon(c.entityId) && !isNetworkAudio(c.entityId));
+  const haChoices = allHa.filter(c => !isNetworkTv(c.entityId) && !isNetworkSky(c.entityId) && !isNetworkDenon(c.entityId) && !isNetworkEpson(c.entityId) && !isNetworkAudio(c.entityId));
   return `
     <div class="hint">${I18N.t('web_activity_devices_hint')}</div>
 
@@ -459,6 +467,15 @@ function renderWizardDevices() {
           ${c.name}
         </label>
       `).join('') + `<div class="hint">${I18N.t('web_activity_denon_hint')}</div>`}
+
+    <h3 style="margin-top:14px">${I18N.t('web_activity_epson_heading')}</h3>
+    ${epsons.length === 0 ? `<div class="hint">${I18N.t('web_activity_no_epson')}</div>` :
+      epsons.map(c => `
+        <label class="inline-check">
+          <input type="checkbox" data-ha-ref="${c.entityId}" ${selectedHaIds.has(c.entityId) ? 'checked' : ''} onchange="toggleHaDeviceRef('${c.entityId}', this.checked)">
+          ${c.name}
+        </label>
+      `).join('') + `<div class="hint">${I18N.t('web_activity_epson_hint')}</div>`}
 
     <h3 style="margin-top:14px">${I18N.t('web_activity_audio_heading')}</h3>
     ${audios.length === 0 ? `<div class="hint">${I18N.t('web_activity_no_audio')}</div>` :

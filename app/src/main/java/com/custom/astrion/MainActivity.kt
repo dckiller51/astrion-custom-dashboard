@@ -60,6 +60,8 @@ import com.custom.astrion.denon.DenonRegistry
 import com.custom.astrion.denon.installDenon
 import com.custom.astrion.epg.EpgRegistry
 import com.custom.astrion.epg.installEpg
+import com.custom.astrion.epson.EpsonRegistry
+import com.custom.astrion.epson.installEpson
 import com.custom.astrion.extender.ExtenderRegistry
 import com.custom.astrion.ha.EntityMap
 import com.custom.astrion.ha.HaClient
@@ -182,7 +184,15 @@ class MainActivity : ComponentActivity() {
 
         // remote.* entities the remote answers itself (see serviceRepeatMs()).
         val DIRECT_REMOTE_PREFIXES =
-            listOf("remote.androidtv_", "remote.zidoo_", "remote.appletv_", "remote.lgtv_", "remote.samsung_", "remote.denon_")
+            listOf(
+                "remote.androidtv_",
+                "remote.zidoo_",
+                "remote.appletv_",
+                "remote.lgtv_",
+                "remote.samsung_",
+                "remote.denon_",
+                "remote.epson_"
+            )
 
         // The four D-pad keys that move Compose focus when unmapped — see
         // maybeClearFocusForDirectionalHotkey, dispatchKeyEvent().
@@ -483,6 +493,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var sonosRegistry: SonosRegistry // Sonos speakers, direct (1.6.3)
     private lateinit var castRegistry: CastRegistry // Google Cast devices, direct (1.6.5)
     private lateinit var jellyfinRegistry: JellyfinRegistry // Jellyfin client apps, direct (1.6.7)
+    private lateinit var epsonRegistry: EpsonRegistry // Epson projectors, direct
     private lateinit var musicCastRegistry: MusicCastRegistry // Yamaha MusicCast devices, direct (1.6.6)
     private lateinit var plexPlayerWatch: PlexPlayerWatch // Plex players played on without HA, followed (1.6.5)
 
@@ -627,6 +638,7 @@ class MainActivity : ComponentActivity() {
                 if (::plexPlayerWatch.isInitialized) plexPlayerWatch.setQuiet(quiet)
                 if (::musicCastRegistry.isInitialized) musicCastRegistry.setQuiet(quiet)
                 if (::jellyfinRegistry.isInitialized) jellyfinRegistry.setQuiet(quiet)
+                if (::epsonRegistry.isInitialized) epsonRegistry.setQuiet(quiet)
             }
         )
     }
@@ -811,6 +823,8 @@ class MainActivity : ComponentActivity() {
         musicCastRegistry = installMusicCast(this, client, log = { Log.i("MusicCast", it) })
         // Jellyfin client apps (1.6.7), chained after MusicCast.
         jellyfinRegistry = installJellyfin(this, client, log = { Log.i("Jellyfin", it) })
+        // Epson is installed last so its service handler chains through every other registry.
+        epsonRegistry = installEpson(this, client, log = { Log.i("EpsonRegistry", it) })
         localWeather.attach(client)
         // What media players play (1.6.0), from the Plex server and/or TMDB, for every card;
         // started again when their settings change.
@@ -857,6 +871,7 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        epsonRegistry.stop()
         jellyfinRegistry.stop()
         musicCastRegistry.stop()
         plexPlayerWatch.stop()
@@ -1870,6 +1885,7 @@ class MainActivity : ComponentActivity() {
         harmonyRegistry.disconnectAll()
         tmdbRegistry?.stop()
         epgRegistry?.stop()
+        epsonRegistry.stop()
         jellyfinRegistry.stop()
         musicCastRegistry.stop()
         plexPlayerWatch.stop()

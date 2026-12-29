@@ -208,7 +208,7 @@ function galleryDeviceIcon(d) {
       return /eversolo/i.test(a.manufacturer || '') || /^DMP/i.test(a.model || '') ? 'audio' : 'player';
     }
     if (/^appletv_/.test(obj) || /^sky_/.test(obj)) return 'box';
-    if (/^androidtv_/.test(obj) || /^lgtv_/.test(obj) || /^samsung_/.test(obj)) return 'tv';
+    if (/^androidtv_/.test(obj) || /^lgtv_/.test(obj) || /^samsung_/.test(obj) || /^epson_/.test(obj)) return 'tv';
     return 'play';
   }
   return { light: 'bulb', switch: 'power', cover: 'blind', fan: 'fan', climate: 'thermo', camera: 'camera', vacuum: 'vacuum',
@@ -265,7 +265,7 @@ function galleryDeviceApps(entityId) {
 function gallerySuggestionsFor(d) {
   const list = gallerySuggestionsBase(d);
   const obj = d.entityId.split('.')[1] || '';
-  if (d.domain === 'media_player' && /^(zidoo|lgtv|samsung|sky|appletv|androidtv)_/.test(obj)) {
+  if (d.domain === 'media_player' && /^(zidoo|lgtv|samsung|sky|appletv|androidtv|epson)_/.test(obj)) {
     const apps = galleryDeviceApps(d.entityId);
     const mr = { name: d.name || d.entityId, player_entity: d.entityId, remote_entity: 'remote.' + obj };
     list.splice(1, 0, { type: 'media_remote', opts: apps ? { ...mr, apps } : mr });
@@ -306,6 +306,16 @@ function gallerySuggestionsBase(d) {
       return [
         { type: 'media_player', recommended: true, opts: { name, entity_id: e } },
         { type: 'source_select', opts: source }
+      ];
+    }
+    if (/^epson_/.test(obj)) {
+      // An Epson projector added in Astrion: its remote first (power, inputs, lens memories,
+      // picture modes), then power / inputs, and its lens-memory select.
+      return [
+        { type: 'tv_remote', recommended: true, opts: remote },
+        { type: 'media_player', opts: full },
+        { type: 'source_select', opts: source },
+        { type: 'select', opts: { name, entity_id: 'select.' + obj + '_lens_memory' } }
       ];
     }
     if (/^sky_/.test(obj)) {
