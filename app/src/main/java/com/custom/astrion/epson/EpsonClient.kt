@@ -8,7 +8,8 @@ import okhttp3.Request
  * Talks to one Epson projector's web control, over HTTP Digest. Blocking:
  * called from the registry's own threads, never the UI's. A fresh
  * [OkHttpClient] per instance — its [EpsonDigestAuthenticator] is bound to
- * this projector's credentials, and its short timeouts suit the weak remote.
+ * this projector's credentials. Status polls use short timeouts; directsend
+ * commands get a longer read timeout because power-on can take most of a minute.
  *
  * Every request carries `X-Requested-With: XMLHttpRequest` and a `Referer`
  * of this projector's own webconf page; without them the projector answers
@@ -29,9 +30,13 @@ class EpsonClient(
             .authenticator(EpsonDigestAuthenticator(username, password))
             .build()
 
+    /** Power-on can take longer than the 3-second status-query timeout. */
+    private val commandHttp: OkHttpClient =
+        http.newBuilder().readTimeout(COMMAND_TIMEOUT_S, TimeUnit.SECONDS).build()
+
     /** Sends one directsend command; false when the projector didn't take it. */
     fun send(command: String): Boolean {
-        val body = get(EpsonProtocol.commandUrl(host, port, command)) ?: return false
+        val body = get(EpsonProtocol.commandUrl(host, port, command), commandHttp) ?: return false
         // An HTTP 200 can still carry an error body.
         return "Could not get return location" !in body && "ERR" !in body
     }
@@ -61,8 +66,8 @@ class EpsonClient(
     fun query(query: String): String? = get(EpsonProtocol.queryUrl(host, port, query))?.let(EpsonProtocol::parseQuery)
 
     /** A GET's body, or null when it is not a successful answer; the response is always closed. */
-    private fun get(url: String): String? = runCatching {
-        http.newCall(
+    private fun get(url: String, client: OkHttpClient = http): String? = runCatching {
+        client.newCall(
             Request
                 .Builder()
                 .url(url)
@@ -75,5 +80,6 @@ class EpsonClient(
 
     private companion object {
         const val TIMEOUT_S = 3L
+        const val COMMAND_TIMEOUT_S = 35L
     }
 }
