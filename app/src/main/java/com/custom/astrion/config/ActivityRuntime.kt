@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * One trackable Activity, discovered by scanning the loaded [AppConfig] for
- * every scene_grid item or hotkey with `"track": true` — see the NOTE atop
+ * every scene_grid tile, button_grid button (1.6.9) or hotkey with `"track": true` — see the NOTE atop
  * AppConfig.kt. Not a config type itself, just a read-only view over one.
  */
 data class TrackedActivity(
@@ -244,12 +244,15 @@ class ActivityRuntime(config: AppConfig, private val memory: ActiveActivityStore
         config.hotkeys.forEach { fromHotkey(it, fallbackPage = null) }
         config.longHotkeys.forEach { fromHotkey(it, fallbackPage = null) }
         config.pages.forEach { page ->
+            // 1.6.9: a button_grid button can be tracked too, like a scene_grid tile.
             page.cards
-                .filter { it.type == "scene_grid" }
+                .filter { it.type == "scene_grid" || it.type == "button_grid" }
                 .forEach { card ->
+                    val key = if (card.type == "scene_grid") "scenes" else "buttons"
+
                     @Suppress("UNCHECKED_CAST")
-                    val scenes = card.options["scenes"] as? List<Map<String, Any?>> ?: emptyList()
-                    scenes.mapNotNull { activityFrom(it, fallbackPage = page.name) }.forEach { found += it }
+                    val tiles = card.options[key] as? List<Map<String, Any?>> ?: emptyList()
+                    tiles.mapNotNull { activityFrom(it, fallbackPage = page.name) }.forEach { found += it }
                 }
             page.hotkeys.forEach { fromHotkey(it, fallbackPage = page.name) }
             page.longHotkeys.forEach { fromHotkey(it, fallbackPage = page.name) }

@@ -47,10 +47,16 @@ object EpsonDigest {
         return Challenge(
             realm = realm,
             nonce = nonce,
-            qop = fields["qop"]?.takeIf { it.isNotEmpty() },
+            qop = qopOf(fields["qop"]),
             algorithm = "MD5",
             opaque = fields["opaque"]?.takeIf { it.isNotEmpty() }
         )
+    }
+
+    /** The `qop` to answer: `auth` when offered (`"auth,auth-int"` lists several), else the one given. */
+    private fun qopOf(raw: String?): String? {
+        val offered = raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return offered.firstOrNull { it.equals("auth", ignoreCase = true) } ?: offered.firstOrNull()
     }
 
     private fun unquote(value: String): String = value.removeSurrounding("\"").replace("\\\"", "\"").replace("\\\\", "\\")

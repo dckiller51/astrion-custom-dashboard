@@ -132,9 +132,9 @@ object EpsonProtocol {
         return when (key) {
             "KEY", "SOURCE" -> if (HEX2.matches(value)) v else null
             "CMODE" -> if (value in CMODES) v else null
-            "IMGPRESET" -> if (value in "00".."05") v else null
+            "IMGPRESET" -> if (PRESET.matches(value)) v else null
             "LUMINANCE", "IRIS", "IMPWR" -> if (value in ALLOWED_VALUES.getValue(key)) v else null
-            "POPLP", "PUSHLP" -> if (value in "01".."08") v else null
+            "POPLP", "PUSHLP" -> if (LENS.matches(value)) v else null
             else -> null
         }
     }
@@ -190,6 +190,8 @@ object EpsonProtocol {
             listOf("IRIS=00", "IRIS=01", "IRIS=02")
 
     private val HEX2 = Regex("^[0-9A-F]{2}$")
+    private val PRESET = Regex("^0[0-5]$")
+    private val LENS = Regex("^0[1-8]$")
 
     // ---- json_query answers -------------------------------------------------------------------
 

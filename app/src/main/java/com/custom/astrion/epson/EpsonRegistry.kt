@@ -124,7 +124,15 @@ class EpsonRegistry(configs: List<EpsonConfig>, private val log: (String) -> Uni
                 else -> before.copy(reachable = true)
             }
         if (next.reachable != before.reachable || next.on != before.on) {
-            log("[${device.spec.name}] ${if (!next.reachable) "not answering" else if (next.on) "on" else "in standby"}")
+            log(
+                "[${device.spec.name}] ${if (!next.reachable) {
+                    "not answering"
+                } else if (next.on) {
+                    "on"
+                } else {
+                    "in standby"
+                }}"
+            )
         }
         device.state = next
         publish(device)

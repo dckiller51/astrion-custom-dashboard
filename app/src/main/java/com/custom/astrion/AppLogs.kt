@@ -3,6 +3,7 @@ package com.custom.astrion
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Process
@@ -93,12 +94,27 @@ object AppLogs {
      * Two lines: Wi-Fi (signal, speed, band) and the network (IP, gateway, DNS, internet).
      * "internet: no" is what Android shows as "connected, no internet".
      */
-    @Suppress("DEPRECATION") // WifiManager.connectionInfo: the only way on Android 8, still answers on newer ones.
-    private fun networkSummary(context: Context): String {
+    /**
+     * The Wi-Fi link: on Android 12+ from the active network (WifiManager.connectionInfo is deprecated
+     * there and may answer an empty one), else from WifiManager, the only way on Android 8.
+     */
+    @Suppress("DEPRECATION")
+    private fun wifiInfo(context: Context): WifiInfo? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            (caps?.transportInfo as? WifiInfo)?.let { return it }
+        }
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val info = wifi?.connectionInfo
+        return wifi?.connectionInfo
+    }
+
+    private fun networkSummary(context: Context): String {
+        val info = wifiInfo(context)
         val wifiLine =
-            if (info == null || info.networkId == -1) {
+            // 1.6.8: by its frequency, not its networkId: Android 10+ hides the networkId (-1)
+            // from an app without location access, so the Pro always read "not connected".
+            if (info == null || info.frequency <= 0) {
                 "Wi-Fi: not connected"
             } else {
                 val band = if (info.frequency >= FIVE_GHZ_FROM) "5 GHz" else "2.4 GHz"

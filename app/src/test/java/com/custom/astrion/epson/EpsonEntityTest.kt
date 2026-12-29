@@ -46,7 +46,10 @@ class EpsonEntityTest {
         @Suppress("UNCHECKED_CAST")
         val commands = r.attributes["commands_list"] as List<String>
         assertTrue(
-            "POPLP=01" in commands && "PUSHLP=08" in commands && "KEY=A1" in commands && "CMODE=07" in commands &&
+            "POPLP=01" in commands &&
+                "PUSHLP=08" in commands &&
+                "KEY=A1" in commands &&
+                "CMODE=07" in commands &&
                 "IMPWR=ON" in commands
         )
         assertEquals("off", EpsonEntityMapper.remote(spec, EpsonState()).state)

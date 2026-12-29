@@ -29,6 +29,13 @@ class EpsonDigestTest {
     }
 
     @Test
+    fun `several qop values are answered with auth`() {
+        val c = EpsonDigest.parseChallenge("""Digest realm="r", nonce="n", qop="auth-int,auth"""")!!
+        assertEquals("auth", c.qop)
+        assertEquals("auth-int", EpsonDigest.parseChallenge("""Digest realm="r", nonce="n", qop="auth-int"""")!!.qop)
+    }
+
+    @Test
     fun `challenge parsing rejects what it cannot use`() {
         assertNull(EpsonDigest.parseChallenge("""Digest nonce=n1"""))
         assertNull(EpsonDigest.parseChallenge("""Digest realm=R"""))

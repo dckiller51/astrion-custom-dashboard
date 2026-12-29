@@ -2,6 +2,7 @@ package com.custom.astrion
 
 import android.app.Application
 import android.content.Context
+import android.os.StrictMode
 import androidx.core.content.edit
 import com.custom.astrion.cards.CardRegistry
 import com.custom.astrion.cards.impl.AppleTvRemoteCard
@@ -55,6 +56,11 @@ class AstrionApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            // 1.6.9 (test builds only): Android 12 logs "A resource failed to call end." for a
+            // stream or connection never closed, with no hint of which; this logs where it was opened.
+            StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().penaltyLog().build())
+        }
         AstrionStorage.init(this)
         HaLabels.init(this)
         AppLogs.rememberRun(this)

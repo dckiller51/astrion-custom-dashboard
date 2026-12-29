@@ -438,6 +438,8 @@ function updateCardFormInputs() {
           <label>${I18N.t('web_card_active_color_optional_hex_background_while')}</label>${colorFieldHtml('giActiveColor', '', '#FF2A4954')}
           <label class="inline-check"><input type="checkbox" id="giActiveBorder"> ${I18N.t('web_card_accent_border_while_active')}</label>
           <div class="hint">${I18N.t('web_card_visually_highlights_this_button_while_state')}</div>
+          <div class="divider" style="margin:12px 0"></div>
+          ${giTrackFieldsHtml()}
         ` : `
           <label>${I18N.t('web_card_grid_scene_entity')}</label><input type="text" id="giEntityId" placeholder="${I18N.t('web_card_ph_scene_entity')}">
           ${giPageFieldsHtml(I18N.t('web_card_grid_page'))}
@@ -477,18 +479,7 @@ function updateCardFormInputs() {
           <label class="inline-check"><input type="checkbox" id="giActiveBorder"> ${I18N.t('web_card_accent_border_while_active')}</label>
           <div class="hint">${I18N.t('web_card_independent_of_track_as_activity_below')} ${I18N.t('web_card_grid_active_with_activity_hint')}</div>
           <div class="divider" style="margin:12px 0"></div>
-          <label><input type="checkbox" id="giTrack" onchange="onGiTrackChange()"> ${I18N.t('web_card_grid_track')}</label>
-          <div class="hint">${I18N.t('web_card_grid_track_hint')}</div>
-          <div id="giRoomField" style="display:none">
-            <label>${I18N.t('web_card_room')}</label><input type="text" id="giRoom" placeholder="${I18N.t('web_card_ph_name_room')}">
-            <label>${I18N.t('web_card_grid_devices_label')}</label>
-            <input type="text" id="giDevices" placeholder="${I18N.t('web_card_ph_device_ids')}">
-            <div class="hint">${I18N.t('web_card_grid_devices_hint')}</div>
-            <label>${I18N.t('web_activity_now_playing_label')}</label>
-            <input type="text" id="giNowPlaying" list="giNowPlayingList" placeholder="media_player.apple_tv_salon">
-            <datalist id="giNowPlayingList">${(typeof dockEntityOptions === 'function' ? dockEntityOptions('media_player') : []).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</datalist>
-            <div class="hint">${I18N.t('web_card_grid_now_playing_hint')}</div>
-          </div>
+          ${giTrackFieldsHtml()}
         `}
         <div class="divider" style="margin:12px 0"></div>
         <label>${I18N.t('web_card_turn_off_a_room_s_activity')}</label>
@@ -833,6 +824,46 @@ function gridItemTextSnapshot(withSelects) {
     if (!el || (el.tagName === 'SELECT' && !withSelects)) return '';
     return el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value.trim();
   }).join('\u0001');
+}
+
+/** 1.6.9: "Track as Activity" (room, devices, now playing), for a scene tile and a button alike. */
+function fillGiTrack(item) {
+  document.getElementById('giTrack').checked = item.track === true;
+  document.getElementById('giRoom').value = item.room || '';
+  document.getElementById('giDevices').value = (item.devices || []).join(', ');
+  document.getElementById('giNowPlaying').value = item.nowPlayingEntity || '';
+  onGiTrackChange();
+}
+
+/** Writes the "Track as Activity" fields into [item]; false (after an alert) when a room is missing. */
+function collectGiTrack(item) {
+  if (!(document.getElementById('giTrack')?.checked || false)) return true;
+  const room = document.getElementById('giRoom').value.trim();
+  if (!room) { alert(I18N.t('web_card_alert_track_needs_room')); return false; }
+  item.track = true;
+  item.room = room;
+  const devices = document.getElementById('giDevices').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (devices.length) item.devices = devices;
+  const nowPlaying = document.getElementById('giNowPlaying').value.trim();
+  if (nowPlaying) item.nowPlayingEntity = nowPlaying;
+  return true;
+}
+
+function giTrackFieldsHtml() {
+  return `
+          <label><input type="checkbox" id="giTrack" onchange="onGiTrackChange()"> ${I18N.t('web_card_grid_track')}</label>
+          <div class="hint">${I18N.t('web_card_grid_track_hint')}</div>
+          <div id="giRoomField" style="display:none">
+            <label>${I18N.t('web_card_room')}</label><input type="text" id="giRoom" placeholder="${I18N.t('web_card_ph_name_room')}">
+            <label>${I18N.t('web_card_grid_devices_label')}</label>
+            <input type="text" id="giDevices" placeholder="${I18N.t('web_card_ph_device_ids')}">
+            <div class="hint">${I18N.t('web_card_grid_devices_hint')}</div>
+            <label>${I18N.t('web_activity_now_playing_label')}</label>
+            <input type="text" id="giNowPlaying" list="giNowPlayingList" placeholder="media_player.apple_tv_salon">
+            <datalist id="giNowPlayingList">${(typeof dockEntityOptions === 'function' ? dockEntityOptions('media_player') : []).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</datalist>
+            <div class="hint">${I18N.t('web_card_grid_now_playing_hint')}</div>
+          </div>
+  `;
 }
 
 function onGiTrackChange() {
@@ -1248,6 +1279,7 @@ function fillGridItemForm(type, item) {
     document.getElementById('giStateValue').value = Array.isArray(item.state_value) ? item.state_value.join(', ') : (item.state_value || '');
     setColorFieldValue('giActiveColor', item.active_color || '');
     document.getElementById('giActiveBorder').checked = item.active_border === true || typeof item.active_border === 'string';
+    fillGiTrack(item);
   } else {
     document.getElementById('giEntityId').value = item.entity_id || '';
     setGiPage(item);
@@ -1265,11 +1297,7 @@ function fillGridItemForm(type, item) {
     document.getElementById('giStateValue').value = Array.isArray(item.state_value) ? item.state_value.join(', ') : (item.state_value || '');
     setColorFieldValue('giActiveColor', item.active_color || '');
     document.getElementById('giActiveBorder').checked = item.active_border === true || typeof item.active_border === 'string';
-    document.getElementById('giTrack').checked = item.track === true;
-    document.getElementById('giRoom').value = item.room || '';
-    document.getElementById('giDevices').value = (item.devices || []).join(', ');
-    document.getElementById('giNowPlaying').value = item.nowPlayingEntity || '';
-    onGiTrackChange();
+    fillGiTrack(item);
   }
 }
 
@@ -1418,12 +1446,16 @@ function addGridItem(type) {
     const activeColor = colorFieldValue('giActiveColor');
     const activeBorder = document.getElementById('giActiveBorder').checked;
     if (stateEntity && !stateValueRaw) { alert(I18N.t('web_card_err_target_state')); return; }
+    // 1.6.9: a button can be tracked as an Activity, like a scene tile; that lights it up too.
+    if (!collectGiTrack(item)) return;
     // 1.4.4: they used to be dropped silently without a watched entity, as if never saved.
-    if (!stateEntity && (activeColor || activeBorder)) { alert(I18N.t('web_card_err_active_needs_state')); return; }
+    if (!stateEntity && !item.track && (activeColor || activeBorder)) { alert(I18N.t('web_card_err_active_needs_state_or_activity')); return; }
     if (stateEntity) {
       item.state_entity = stateEntity;
       const values = stateValueRaw.split(',').map(s => s.trim()).filter(Boolean);
       item.state_value = values.length > 1 ? values : values[0];
+    }
+    if (stateEntity || item.track) {
       if (activeColor) item.active_color = activeColor;
       if (activeBorder) item.active_border = true;
     }
@@ -1501,17 +1533,7 @@ function addGridItem(type) {
       }
     }
 
-    const track = document.getElementById('giTrack')?.checked || false;
-    if (track) {
-      const room = document.getElementById('giRoom').value.trim();
-      if (!room) { alert(I18N.t('web_card_alert_track_needs_room')); return; }
-      item.track = true;
-      item.room = room;
-      const devices = document.getElementById('giDevices').value.split(',').map(s => s.trim()).filter(Boolean);
-      if (devices.length) item.devices = devices;
-      const nowPlaying = document.getElementById('giNowPlaying').value.trim();
-      if (nowPlaying) item.nowPlayingEntity = nowPlaying;
-    }
+    if (!collectGiTrack(item)) return;
 
     const stateEntity = document.getElementById('giStateEntity').value.trim();
     const stateValueRaw = document.getElementById('giStateValue').value.trim();

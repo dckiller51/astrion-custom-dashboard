@@ -9,6 +9,15 @@ import org.junit.Test
 /** Epson projectors: exact URLs, command mapping and `json_query` parsing. */
 class EpsonProtocolTest {
     @Test
+    fun `lens memories and presets are checked exactly`() {
+        assertEquals("POPLP=08", EpsonProtocol.nativeCommand("poplp=08"))
+        assertNull(EpsonProtocol.nativeCommand("POPLP=01X"))
+        assertNull(EpsonProtocol.nativeCommand("POPLP=09"))
+        assertEquals("IMGPRESET=05", EpsonProtocol.nativeCommand("IMGPRESET=05"))
+        assertNull(EpsonProtocol.nativeCommand("IMGPRESET=045"))
+    }
+
+    @Test
     fun `exact directsend and query urls`() {
         assertEquals("http://192.168.0.101:80/cgi-bin/directsend?KEY=A1", EpsonProtocol.directUrl("192.168.0.101", 80, "KEY=A1"))
         assertEquals(

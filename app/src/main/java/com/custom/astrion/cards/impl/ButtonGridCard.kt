@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,10 @@ import com.custom.astrion.ha.EntityMap
 import com.custom.astrion.ha.ServiceCall
 import com.custom.astrion.ui.ThemeColors
 import com.custom.astrion.ui.tapCombinedClickable
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** No Activity runs anywhere: for a grid shown without an ActivityRuntime. */
+private val noActiveActivities = MutableStateFlow<Map<String, String?>>(emptyMap())
 
 /**
  * Generic grid of action buttons. Each button independently fires any
@@ -40,8 +46,11 @@ import com.custom.astrion.ui.tapCombinedClickable
  * ("activityId", optionally "hub"), and/or a local IR command
  * ("irDevice"+"irCommand", sent straight through the device's own blaster,
  * no hub/HA needed) — same Harmony/IR fields and behavior as scene_grid's,
- * just without scene_grid's page/composed-Activity/tracking options, which
- * don't apply to a plain action button. Buttons can carry a PNG icon loaded
+ * just without scene_grid's composed-Activity option.
+ *
+ * "track": true + "room" (1.6.9), like a scene_grid tile: the button is an Activity of that room
+ * (e.g. a Harmony activity), lit up with "active_color" / "active_border" (or the theme's accent
+ * border) while it's the room's current one, and stopped by "stopActivity" / Power. Buttons can carry a PNG icon loaded
  * from a file path (e.g. /sdcard/astrion/icons/mos.png), a text label, or
  * both. Used for the TV-app row, Group/Ungroup, and the playlist buttons.
  *
@@ -129,6 +138,9 @@ class ButtonGridCard : CardRenderer {
                 iconStyle = GridIconStyle.of(config, DEFAULT_ICON_DP)
             )
 
+        // 1.6.9: which Activity runs in each room, to light up a tracked button (as scene_grid does).
+        val activeByRoom by (ctx.activityRuntime?.activeByRoom ?: noActiveActivities).collectAsState()
+
         GridRows(buttons, columns, config.bool("center_last_row")) { b ->
             // Optional separate "long_press" block — see GridLongPress.kt.
             // Null when absent, so a hold stays a plain tap (unchanged).
@@ -141,7 +153,7 @@ class ButtonGridCard : CardRenderer {
                 } else {
                     GridButtonActions(onClick = { fire(ctx, b) }, onLongClick = onLongPress)
                 }
-            GridButton(b, Modifier.weight(1f), ctx.theme, style, ctx.entities, actions)
+            GridButton(b, Modifier.weight(1f), ctx.theme, style, lookOf(b, ctx, activeByRoom), actions)
         }
     }
 
@@ -185,19 +197,28 @@ class ButtonGridCard : CardRenderer {
             ?: parseHexColor(b["color"] as? String)
             ?: theme.controlBackground
 
-    /** The optional accent border while active — `"active_border"` in the
-     * config: `true` draws `theme.accent`, a hex string draws that color
-     * instead, and anything else (including absent/false, or the button
-     * not being active right now) draws no border at all — a no-op
-     * modifier, so callers can always chain it in without an extra branch. */
-    private fun activeBorderModifier(b: Map<String, Any?>, active: Boolean, theme: ThemeColors): Modifier {
-        if (!active) return Modifier
-        val color = when (val raw = b["active_border"]) {
-            is Boolean -> if (raw) theme.accent else null
-            is String -> parseHexColor(raw)
-            else -> null
-        } ?: return Modifier
-        return Modifier.border(2.dp, color, RoundedCornerShape(14.dp))
+    /** The optional border while active — `"active_border"` in the config: `true` draws
+     * `theme.accent`, a hex string draws that color instead, anything else none. */
+    private fun activeBorderColor(b: Map<String, Any?>, theme: ThemeColors): Color? = when (val raw = b["active_border"]) {
+        is Boolean -> if (raw) theme.accent else null
+        is String -> parseHexColor(raw)
+        else -> null
+    }
+
+    /** How a button looks right now: [active] (its "active_color"), and its border, if any. */
+    private class TileLook(val active: Boolean, val border: Color?)
+
+    /**
+     * Both highlights, as scene_grid combines them: its "state_entity" condition, and (1.6.9) the
+     * Activity it tracks being its room's current one. A tracked button without "state_entity"
+     * takes its "active_color" / "active_border" while its Activity runs, otherwise the accent border.
+     */
+    private fun lookOf(b: Map<String, Any?>, ctx: CardContext, activeByRoom: Map<String, String?>): TileLook {
+        val stateActive = isConditionActive(b, ctx.entities)
+        val activityActive = ctx.activityRuntime?.isActiveTile(b, activeByRoom) == true
+        val activeLook = stateActive || (activityActive && b["state_entity"] == null)
+        val border = (if (activeLook) activeBorderColor(b, ctx.theme) else null) ?: ctx.theme.accent.takeIf { activityActive }
+        return TileLook(activeLook, border)
     }
 
     /** Tap + optional long-press callbacks for [GridButton], bundled so
@@ -225,7 +246,7 @@ class ButtonGridCard : CardRenderer {
         modifier: Modifier,
         theme: ThemeColors,
         style: GridStyle,
-        entities: EntityMap,
+        look: TileLook,
         actions: GridButtonActions
     ) {
         val name = b["name"] as? String
@@ -233,7 +254,7 @@ class ButtonGridCard : CardRenderer {
         val bitmap = rememberGridIcon(iconPath, style.iconStyle)
         val hasIcon = bitmap != null
         val hasName = style.showsLabel(name, hasIcon)
-        val active = isConditionActive(b, entities)
+        val active = look.active
         // left/right lay the icon and label side by side, so the tile doesn't
         // need the extra vertical room top/bottom do to fit both.
         val iconPosition = style.iconPosition
@@ -261,7 +282,7 @@ class ButtonGridCard : CardRenderer {
                 .height((style.tileHeight ?: defaultHeight(hasIcon, sideBySide, style.iconStyle.size)).dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(tileBackground(b, active, theme))
-                .then(activeBorderModifier(b, active, theme))
+                .then(look.border?.let { Modifier.border(2.dp, it, RoundedCornerShape(14.dp)) } ?: Modifier)
                 .tapCombinedClickable(RoundedCornerShape(14.dp), onLongClick = actions.onLongClick, onClick = actions.onClick)
                 .padding(6.dp)
 
@@ -357,6 +378,8 @@ internal fun fireButtonAction(ctx: CardContext, b: Map<String, Any?>) {
     (b["activityId"] as? String)?.let { ctx.startHarmonyActivity(it, hub) }
     (b["stopActivity"] as? String)?.let(ctx.stopActivity)
     ctx.sendIrAction(b)
+    // 1.6.9: a "track": true button becomes its room's current Activity (no-op otherwise).
+    ctx.activityRuntime?.trackTap(b)
     if (b["closePopup"] == true) ctx.closePopup()
     // "page" (1.5.2), like a scene tile's: after the rest, so a popup it opens isn't the one closed.
     (b["page"] as? String)?.takeIf { it.isNotBlank() }?.let { page ->
