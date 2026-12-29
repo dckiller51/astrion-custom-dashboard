@@ -59,6 +59,7 @@ const SECTION_WIKI_PAGES = {
   web_dev_add_a_lgtv: 'LG-TV',
   web_dev_add_a_zidoo: 'Zidoo-and-Eversolo',
   web_dev_add_a_denon: 'Denon-Marantz',
+  web_dev_add_a_epson: 'Epson-Projector',
   web_dev_add_a_hue: 'Philips-Hue',
   web_dev_add_a_spotify: 'Spotify',
   web_dev_add_a_playnite: 'Playnite',

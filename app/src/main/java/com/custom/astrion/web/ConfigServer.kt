@@ -277,6 +277,7 @@ class ConfigServer(
     /** Denon / Marantz receivers (1.5.4): added by IP, no pairing. */
     var denonRegistry: com.custom.astrion.denon.DenonRegistry? = null
     private val denonRoutes = DenonRoutes(context)
+    private val epsonRoutes = EpsonRoutes(context)
 
     /** Philips Hue bridges (1.6.1): paired with the bridge's button. */
     var hueRegistry: com.custom.astrion.hue.HueRegistry? = null
@@ -375,6 +376,7 @@ class ConfigServer(
             ?: skyRoutes.serve(uri, session)
             ?: samsungRoutes.serve(uri, session)
             ?: denonRoutes.serve(uri, session)
+            ?: epsonRoutes.serve(uri, session)
             ?: hueRoutes.serve(uri, session)
             ?: spotifyRoutes.serve(uri, session)
             ?: playniteRoutes.serve(uri, session)
@@ -524,6 +526,7 @@ class ConfigServer(
                     skyRoutes::reconcileHaDevices,
                     samsungRoutes::reconcileHaDevices,
                     denonRoutes::reconcileHaDevices,
+                    epsonRoutes::reconcileHaDevices,
                     hueRoutes::reconcileHaDevices,
                     spotifyRoutes::reconcileHaDevices,
                     playniteRoutes::reconcileHaDevices,
@@ -714,6 +717,7 @@ class ConfigServer(
                 put("skys", skyRoutes.configJson())
                 put("samsungs", samsungRoutes.configJson())
                 put("denons", denonRoutes.configJson())
+                put("epsons", epsonRoutes.configJson())
                 put("hues", hueRoutes.configJson())
                 put("spotifies", spotifyRoutes.configJson())
                 put("playnites", playniteRoutes.configJson())
@@ -1316,6 +1320,7 @@ class ConfigServer(
         skyRoutes.saveRows(params)
         samsungRoutes.saveRows(params)
         denonRoutes.saveRows(params)
+        epsonRoutes.saveRows(params)
         hueRoutes.saveRows(params)
         spotifyRoutes.saveRows(params)
         playniteRoutes.saveRows(params)

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.9-beta] - 2026-12-29
+
+### Added
+
+- **Epson projectors, without Home Assistant** (*Devices › Direct devices › TV & box › Add Epson Projector*): power, inputs, mute, native picture/image commands and eight lens memories, with power and input polling over HTTP Digest.
+
 ## [1.6.8-beta] - 2026-12-28
 
 ### Added

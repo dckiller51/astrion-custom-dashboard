@@ -584,6 +584,43 @@
             </div>
         </div>
 
+<div id="viewEpson" class="direct-block" style="margin-top:28px">
+            <h3 class="direct-block-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="6" width="20" height="11" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg><span data-i18n="web_dev_epson">Epson Projector</span></h3>
+            <details class="direct-about"><summary data-i18n="web_dev_direct_about">How it works</summary>
+            <div class="hint" style="margin-bottom:10px" data-i18n-html="web_dev_epson_hint">
+                Control an Epson projector directly over your network, like Epson's Web Control page — no Home Assistant, no pairing.
+                Each projector shows up as a <code>media_player</code> entity (for example <code>media_player.epson_salon</code>) with its
+                power, inputs and mute, plus a <code>remote</code> entity for the projector's own commands and a
+                <code>select</code> entity for its lens memories, usable by cards, hotkeys and Activities.
+            </div>
+            </details>
+            <div id="epsonsList" style="margin-bottom:14px"></div>
+            <div class="btn-row">
+                <button type="button" onclick="openDeviceForm('epson')" data-i18n="web_dev_add_epson">+ Add Epson projector</button>
+            </div>
+
+            <div id="epsonForm" class="section-box" style="display:none;margin-top:14px">
+                <h3 class="subsection-title" style="margin-top:0" data-i18n="web_dev_add_a_epson">Add an Epson projector</h3>
+                <div class="hint" style="margin-bottom:10px" data-i18n="web_dev_epson_form_hint">
+                    Enter the projector's IP address (its Network settings, or your router's list) and its Web Control username and password. The remote adds it as typed, without sending it any command.
+                </div>
+                <label data-i18n="web_dev_zidoo_ip">IP address</label>
+                <input type="text" id="epsonHost" placeholder="192.168.1.101" autocomplete="off">
+                <label data-i18n="web_dev_epson_port">Port</label>
+                <input type="number" id="epsonPort" value="80" min="1" max="65535" autocomplete="off">
+                <label data-i18n="web_dev_epson_username">Username</label>
+                <input type="text" id="epsonUsername" placeholder="EPSONWEB" autocomplete="off">
+                <label data-i18n="web_dev_epson_password">Password</label>
+                <input type="password" id="epsonPassword" autocomplete="off">
+                <label data-i18n="web_config_harmony_name_label">Name</label>
+                <input type="text" id="epsonName" placeholder="e.g., Living Room" data-i18n-attr="placeholder:web_card_ph_name_room">
+                <div class="btn-row" style="margin-top:10px">
+                    <button id="epsonAddBtn" type="button" onclick="addEpson()" data-i18n="web_dev_sky_add_btn">Add</button>
+                    <button type="button" class="secondary" onclick="closeDeviceForms()" data-i18n="web_cancel">Cancel</button>
+                </div>
+            </div>
+        </div>
+
             </div>
             <div class="direct-pane" data-pane="players">
 <div id="viewZidoo" class="direct-block">
@@ -1073,6 +1110,7 @@
 <script src="js/sky.js"></script>
 <script src="js/samsung.js"></script>
 <script src="js/denon.js"></script>
+<script src="js/epson.js"></script>
 <script src="js/devices-page.js"></script>
 <script src="js/screenshots.js"></script>
 <script src="js/updates.js"></script>

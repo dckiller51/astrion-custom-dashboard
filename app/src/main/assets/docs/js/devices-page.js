@@ -28,6 +28,8 @@ let androidTvScanResults = []; // last /androidtv-scan result
 let androidTvPairing = null; // { sessionId, device: {host, serviceName, name} } while waiting for the code
 let zidoos = [];           // full [{localId, name, entityId, host, mac}] (1.4.6)
 let denons = [];           // [{localId, name, entityId, host, port, inputNames, hiddenInputs}] (1.5.4)
+let epsons = [];           // [{localId, name, entityId, host, port, username, passwordSet}] (Epson projector, HTTP only); password only while adding, never returned
+let epsonsConfigLoaded = false; // true only once /devices-config actually returned an `epsons` array; a failed or older-server response must not prune Epson catalog entries
 let samsungs = [];         // [{localId, name, entityId, host, mac, paired}] (1.5.3)
 let skys = [];             // [{localId, name, entityId, host, kind: 'skyq' | 'skyhd'}] (1.5.3)
 let playnites = [];        // [{localId, name, entityId, host, mac, hasCode}] (1.6.3); a new one also carries its code until saved
@@ -89,6 +91,7 @@ async function loadAll() {
     skys = Array.isArray(data.skys) ? data.skys : [];
     samsungs = Array.isArray(data.samsungs) ? data.samsungs : [];
     denons = Array.isArray(data.denons) ? data.denons : [];
+    if (Array.isArray(data.epsons)) { epsons = data.epsons; epsonsConfigLoaded = true; }
     hues = Array.isArray(data.hues) ? data.hues : [];
     spotifies = Array.isArray(data.spotifies) ? data.spotifies : [];
     playnites = Array.isArray(data.playnites) ? data.playnites : [];
@@ -143,6 +146,20 @@ async function reconcileAppleTvHaDevices() {
       changed = true;
     }
   });
+  // Epson projectors get two entries each — the media_player and its lens-memory select —
+  // and any epson_ entry left over from a projector no longer configured (including when
+  // none remain) is stale and dropped. Other devices are untouched. Only when the config
+  // actually loaded: a failed fetch leaves epsons at its initial [] and must not prune.
+  if (epsonsConfigLoaded) {
+    epsons.forEach(p => { if (upsertEpsonHaDevice(p)) changed = true; });
+    const keptLocalIds = new Set(epsons.map(p => p.localId));
+    const kept = dashboardData.haDevices.filter(d => !d.id.startsWith('epson_') ||
+      keptLocalIds.has(d.id.slice('epson_'.length).replace(/_lens_memory$/, '')));
+    if (kept.length !== dashboardData.haDevices.length) {
+      dashboardData.haDevices = kept;
+      changed = true;
+    }
+  }
   if (changed) await saveHaDevicesSilently();
 }
 
@@ -260,6 +277,7 @@ function renderDevicesList() {
   renderSkys();
   renderSamsungs();
   renderDenons();
+  renderEpsons();
   renderHues();
   renderSpotifies();
   renderPlaynites();
@@ -294,7 +312,7 @@ function renderDevicesList() {
 
 // The direct devices (1.4.9) live in one view, a tab per kind of device: the old views' ids
 // still open it, on their tab.
-const DIRECT_TABS = { viewAppleTv: 'tv', viewAndroidTv: 'tv', viewLgTv: 'tv', viewSky: 'tv', viewSamsung: 'tv', viewZidoo: 'players', viewPlaynite: 'players', viewDenon: 'audio', viewMusicCast: 'audio', viewSpotify: 'audio', viewSonos: 'audio', viewHue: 'light' };
+const DIRECT_TABS = { viewAppleTv: 'tv', viewAndroidTv: 'tv', viewLgTv: 'tv', viewSky: 'tv', viewSamsung: 'tv', viewEpson: 'tv', viewZidoo: 'players', viewPlaynite: 'players', viewDenon: 'audio', viewMusicCast: 'audio', viewSpotify: 'audio', viewSonos: 'audio', viewHue: 'light' };
 
 function showView(id) {
   if (DIRECT_TABS[id]) {
@@ -326,7 +344,7 @@ function showDirectTab(tab) {
 
 /** Counts on the home tile and the tabs. */
 function renderDirectCounts() {
-  const tv = appleTvs.length + androidTvs.length + lgTvs.length + skys.length + samsungs.length;
+  const tv = appleTvs.length + androidTvs.length + lgTvs.length + skys.length + samsungs.length + epsons.length;
   const players = zidoos.length + playnites.length + casts.length;
   const audio = denons.length + spotifies.length + sonos.length + musicCasts.length;
   const light = hues.length;
@@ -368,7 +386,7 @@ function haDeviceKind(dev) {
   const obj = (dev.entityId || '').split('.')[1] || '';
   if (dev.domain === 'media_player') {
     if (/^appletv_/.test(obj) || /^sky_/.test(obj)) return 'box';
-    if (/^androidtv_/.test(obj) || /^lgtv_/.test(obj) || /^samsung_/.test(obj)) return 'tv';
+    if (/^androidtv_/.test(obj) || /^lgtv_/.test(obj) || /^samsung_/.test(obj) || /^epson_/.test(obj)) return 'tv';
     if (/^playnite_/.test(obj) || /^cast_/.test(obj)) return 'player';
     if (/^zidoo_/.test(obj)) return zidooKind({ entityId: dev.entityId }) === 'audio' ? 'audio' : 'player';
     if (/^denon_/.test(obj) || /^sonos_/.test(obj) || /^musiccast_/.test(obj)) return 'audio';
@@ -437,6 +455,7 @@ function closeDeviceForms() {
   setDisplay('skyForm', 'none');
   setDisplay('samsungForm', 'none');
   setDisplay('denonForm', 'none');
+  setDisplay('epsonForm', 'none');
   setDisplay('hueForm', 'none');
   setDisplay('spotifyForm', 'none');
   setDisplay('playniteForm', 'none');
@@ -519,6 +538,16 @@ async function openDeviceForm(type) {
     document.getElementById('denonName').value = '';
     document.getElementById('denonForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
     document.getElementById('denonHost').focus();
+  } else if (type === 'epson') {
+    document.getElementById('epsonForm').style.display = '';
+    document.getElementById('epsonHost').value = '';
+    document.getElementById('epsonPort').value = '80';
+    document.getElementById('epsonUsername').value = '';
+    document.getElementById('epsonPassword').value = '';
+    document.getElementById('epsonPassword').placeholder = '';
+    document.getElementById('epsonName').value = '';
+    document.getElementById('epsonForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('epsonHost').focus();
   } else if (type === 'samsung') {
     document.getElementById('samsungForm').style.display = '';
     document.getElementById('samsungHost').value = '';
@@ -704,6 +733,16 @@ async function persistHaAndHubs() {
       body.append('denon_host[]', r.host || '');
       body.append('denon_port[]', String(r.port === 0 ? 0 : (r.port || 8080))); // 0: HEOS only (1.6.6)
       body.append('denon_inputs[]', JSON.stringify({ names: r.inputNames || {}, hidden: r.hiddenInputs || [], zones: r.zones || 1 }));
+    });
+    body.set('epson_present', '1'); // same for the Epson projectors; a blank password keeps the saved one
+    epsons.forEach(p => {
+      body.append('epson_localid[]', p.localId || '');
+      body.append('epson_name[]', p.name || '');
+      body.append('epson_entityid[]', p.entityId || '');
+      body.append('epson_host[]', p.host || '');
+      body.append('epson_port[]', String(p.port || 80));
+      body.append('epson_username[]', p.username || '');
+      body.append('epson_password[]', p.password || '');
     });
     body.set('playnite_present', '1'); // the PCs running Playnite (1.6.3); a code is sent once, then stays on the remote
     playnites.forEach(p => {

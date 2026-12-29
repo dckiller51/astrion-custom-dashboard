@@ -17,8 +17,8 @@ android {
         applicationId = "com.custom.astrion"
         minSdk = 26
         targetSdk = 34
-        versionCode = 78
-        versionName = "1.6.8"
+        versionCode = 79
+        versionName = "1.6.9"
     }
 
     signingConfigs {
